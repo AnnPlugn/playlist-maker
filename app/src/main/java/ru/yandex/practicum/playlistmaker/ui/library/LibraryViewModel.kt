@@ -4,7 +4,7 @@ import ru.yandex.practicum.playlistmaker.domain.*
 class LibraryViewModel(private val library: LibraryRepository, private val tracks: TracksRepository) : ViewModel() {
     val state=library.state
     val catalog=tracks.allTracks()
-    fun track(id: Long)=catalog.find {it.id==id}
+    fun track(id: Long)=tracks.track(id)
     fun tracks(ids: Collection<Long>)=ids.mapNotNull(::track)
     fun favorite(id: Long)=library.toggleFavorite(id)
     fun opened(id: Long)=library.rememberTrack(id)

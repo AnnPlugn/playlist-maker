@@ -36,7 +36,8 @@ fun PlaylistScreen(playlist: Playlist?, tracks: List<Track>, back: () -> Unit, e
         if(playlist==null) Text(stringResource(R.string.playlist_missing),Modifier.padding(padding).padding(24.dp))
         else LazyColumn(Modifier.padding(padding)) {
             item {Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Cover(playlist.cover,Modifier.fillMaxWidth().height(220.dp))
+                val cover=tracks.firstOrNull()
+                if(cover!=null) Artwork(cover,Modifier.fillMaxWidth().height(220.dp)) else Cover(playlist.cover,Modifier.fillMaxWidth().height(220.dp))
                 Text(playlist.name,Modifier.padding(top=20.dp),style=MaterialTheme.typography.headlineMedium)
                 if(playlist.description.isNotBlank()) Text(playlist.description,Modifier.padding(top=8.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.playlist_summary,stringResource(R.string.track_count,tracks.size),stringResource(R.string.duration_total,tracks.sumOf {it.durationMillis}/60000)),Modifier.padding(vertical=12.dp))

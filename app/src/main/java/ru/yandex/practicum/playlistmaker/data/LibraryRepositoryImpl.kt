@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import ru.yandex.practicum.playlistmaker.domain.*
 interface LibraryPersistence { fun load(): LibraryState?; fun save(state: LibraryState) }
 class LibraryRepositoryImpl(private val persistence: LibraryPersistence) : LibraryRepository {
-    private val mutableState = MutableStateFlow(persistence.load() ?: demoLibrary().also(persistence::save))
+    private val mutableState = MutableStateFlow((persistence.load()?.let(::upgradeDemoLists) ?: demoLibrary()).also(persistence::save))
     override val state = mutableState.asStateFlow()
     @Synchronized private fun change(transform: (LibraryState) -> LibraryState) {
         val updated = transform(mutableState.value)
@@ -39,7 +39,18 @@ class LibraryRepositoryImpl(private val persistence: LibraryPersistence) : Libra
 fun demoLibrary() = LibraryState(
     playlists=listOf(
         Playlist(1,"The Beatles · Essentials","Знакомые мелодии для первого знакомства",listOf(1,2,4,6,8),0),
-        Playlist(2,"В дорогу","Ритм большого города",listOf(9,12,8,14),1),
-        Playlist(3,"Спокойный вечер","Музыка для паузы и отдыха",listOf(10,11,13,5),2)
-    ), favorites=setOf(2,9,13)
+        Playlist(2,"В дорогу","Ритм большого города",realCatalog().filter { it.artistGroup in listOf("Daft Punk","The Weeknd") }.take(12).map { it.id },1),
+        Playlist(3,"Спокойный вечер","Музыка для паузы и отдыха",realCatalog().filter { it.artistGroup in listOf("Adele","Lana Del Rey") }.take(12).map { it.id },2)
+    ), favorites=setOf(2)
 )
+
+internal fun upgradeDemoLists(state: LibraryState): LibraryState {
+    val seeds=demoLibrary().playlists
+    return state.copy(playlists=state.playlists.map {p ->
+        when {
+            p.id==2L && p.name=="В дорогу" && p.trackIds==listOf(9L,12L,8L,14L) -> p.copy(trackIds=seeds[1].trackIds)
+            p.id==3L && p.name=="Спокойный вечер" && p.trackIds==listOf(10L,11L,13L,5L) -> p.copy(trackIds=seeds[2].trackIds)
+            else -> p
+        }
+    })
+}

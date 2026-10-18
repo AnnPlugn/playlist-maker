@@ -10,5 +10,5 @@ val repositoryModule = module {
     single<TracksRepository> { TracksRepositoryImpl(get()) }
     single<LibraryPersistence> { PreferencesLibraryPersistence(androidContext().getSharedPreferences("music_library",Context.MODE_PRIVATE)) }
     single<LibraryRepository> { LibraryRepositoryImpl(get()) }
-    factory<PlaybackController> { DemoPlaybackController(androidContext()) }
+    factory<PlaybackController> { PreviewPlaybackController(androidContext()) }
 }

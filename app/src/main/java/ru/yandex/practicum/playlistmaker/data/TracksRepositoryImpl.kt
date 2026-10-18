@@ -23,8 +23,9 @@ class LocalNetworkClient(private val storage: Storage, private val latencyMillis
 class TracksRepositoryImpl(private val client: NetworkClient, private val io: CoroutineDispatcher = Dispatchers.IO) : TracksRepository {
     override suspend fun searchTracksContains(expression: String) = withContext(io) { client.search(expression).map { it.toDomain() } }
     override fun allTracks() = client.catalog().map { it.toDomain() }
+    override fun track(id: Long) = allTracks().find { it.id == id } ?: Storage().legacyTracks.find { it.id == id }?.toDomain()
 }
 fun TrackDto.toDomain(): Track {
     val seconds = trackTimeMillis / 1000
-    return Track(id,trackName,artistName,trackTimeMillis,String.format(Locale.ROOT,"%02d:%02d",seconds / 60,seconds % 60),album,year,genre)
+    return Track(id,trackName,artistName,trackTimeMillis,String.format(Locale.ROOT,"%02d:%02d",seconds / 60,seconds % 60),album,year,genre,previewUrl,artworkUrl,sourceUrl,artistGroup)
 }

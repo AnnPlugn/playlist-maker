@@ -17,7 +17,7 @@ import ru.yandex.practicum.playlistmaker.domain.*
 import ru.yandex.practicum.playlistmaker.ui.components.*
 @Composable
 fun LibraryScreen(state: LibraryState, favorites: List<Track>, selected: Int, onTab: (Int) -> Unit, back: () -> Unit,
-    create: () -> Unit, openPlaylist: (Long) -> Unit, openTrack: (Long) -> Unit) {
+    create: () -> Unit, openPlaylist: (Long) -> Unit, openTrack: (Long) -> Unit, catalog: List<Track> = emptyList()) {
     Page(stringResource(R.string.library),back) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             TabRow(selectedTabIndex=selected) {
@@ -33,7 +33,8 @@ fun LibraryScreen(state: LibraryState, favorites: List<Track>, selected: Int, on
                 LazyVerticalGrid(modifier=Modifier.testTag("playlist_grid"),columns=GridCells.Fixed(2),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
                     items(state.playlists,key={it.id}) { playlist ->
                         Column(Modifier.clickable {openPlaylist(playlist.id)}) {
-                            Cover(playlist.cover,Modifier.fillMaxWidth().aspectRatio(1f))
+                            val cover=catalog.find {it.id==playlist.trackIds.firstOrNull()}
+                            if(cover!=null) Artwork(cover,Modifier.fillMaxWidth().aspectRatio(1f)) else Cover(playlist.cover,Modifier.fillMaxWidth().aspectRatio(1f))
                             Text(playlist.name,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=8.dp),style=MaterialTheme.typography.titleSmall)
                             Text(stringResource(R.string.track_count,playlist.trackIds.size),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }

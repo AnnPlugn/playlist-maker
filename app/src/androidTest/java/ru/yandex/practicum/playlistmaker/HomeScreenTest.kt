@@ -18,17 +18,17 @@ class HomeScreenTest {
     private fun waitFor(text: String) {compose.waitUntil(8000) {compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}}
     private fun back() {compose.onNodeWithContentDescription("Назад").performClick()}
     @Test fun searchLoadingResultsTrackAndClear() {
-        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithTag("discovery_home").performScrollToNode(hasText("Учебный поиск"))
+        compose.onNodeWithText("Учебный поиск").performClick()
         compose.onNodeWithTag("search_input").performTextInput("yEsTeRdAy")
         compose.onNodeWithContentDescription("Найти треки").performClick()
         compose.onNodeWithTag("search_loading").assertExists()
-        waitFor("Yesterday (Remastered 2009)")
-        compose.onNodeWithText("Yesterday (Remastered 2009)").performClick()
+        waitFor("Yesterday")
+        compose.onNodeWithText("Yesterday").performClick()
         compose.onNodeWithText("The Beatles").assertIsDisplayed()
         capture("player")
-        compose.onNodeWithContentDescription("Воспроизвести").performClick()
-        compose.onNodeWithContentDescription("Пауза").assertExists().performClick()
-        compose.onNodeWithContentDescription("Добавить в плейлист").performClick()
+        compose.onNodeWithText("Слушать в Apple Music ↗").performScrollTo().assertExists()
+        compose.onNodeWithContentDescription("Добавить в плейлист").performScrollTo().performClick()
         compose.onNodeWithText("The Beatles · Essentials").performClick()
         waitFor("Трек уже есть в этом плейлисте")
         back()
@@ -37,7 +37,8 @@ class HomeScreenTest {
         compose.onNodeWithText("Введите строку для поиска").assertIsDisplayed()
     }
     @Test fun emptySearchAndClearDuringLoading() {
-        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithTag("discovery_home").performScrollToNode(hasText("Учебный поиск"))
+        compose.onNodeWithText("Учебный поиск").performClick()
         compose.onNodeWithTag("search_input").performTextInput("zz-no-such-song")
         compose.onNodeWithContentDescription("Найти треки").performClick()
         waitFor("Ничего не найдено")
@@ -51,7 +52,7 @@ class HomeScreenTest {
         compose.onNodeWithText("Плейлисты").performClick()
         capture("playlists")
         compose.onNodeWithText("The Beatles · Essentials").performClick()
-        compose.onNodeWithText("Yesterday (Remastered 2009)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Yesterday").performScrollTo().assertIsDisplayed()
         back()
         compose.onNodeWithText("Новый плейлист").performClick()
         compose.onNode(hasSetTextAction() and hasText("Название")).performTextInput("UI test playlist")
@@ -73,7 +74,7 @@ class HomeScreenTest {
         Intents.init()
         try {
             intending(anyIntent()).respondWith(ActivityResult(Activity.RESULT_OK,null))
-            compose.onNodeWithText("Настройки").performClick()
+            compose.onNodeWithContentDescription("Настройки").performClick()
             compose.onNodeWithText("Поделиться приложением").performClick()
             val share=Intents.getIntents().last()
             assertEquals(Intent.ACTION_CHOOSER,share.action)
@@ -90,25 +91,28 @@ class HomeScreenTest {
         } finally {Intents.release()}
     }
     @Test fun queryAndNavigationSurviveActivityRecreation() {
-        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithTag("discovery_home").performScrollToNode(hasText("Учебный поиск"))
+        compose.onNodeWithText("Учебный поиск").performClick()
         compose.onNodeWithTag("search_input").performTextInput("Beatles")
         compose.activityRule.scenario.recreate()
         compose.onNodeWithTag("search_input").assertTextContains("Beatles")
         compose.onNodeWithContentDescription("Найти треки").performClick()
-        waitFor("Yesterday (Remastered 2009)")
+        waitFor("Yesterday")
         capture("search")
     }
     @Test fun themeAndFavoritesRemainAfterRecreation() {
-        compose.onNodeWithText("Настройки").performClick()
-        compose.onNode(isToggleable()).performClick().assertIsOn()
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        val before=compose.onNode(isToggleable()).fetchSemanticsNode().config[SemanticsProperties.ToggleableState]
+        compose.onNode(isToggleable()).performClick()
         compose.activityRule.scenario.recreate()
-        compose.onNode(isToggleable()).assertIsOn().performClick().assertIsOff()
+        assertNotEquals(before,compose.onNode(isToggleable()).fetchSemanticsNode().config[SemanticsProperties.ToggleableState])
+        compose.onNode(isToggleable()).performClick()
         back()
         compose.onNodeWithText("Избранное").performClick()
-        compose.onNodeWithText("Here Comes The Sun").performClick()
-        compose.onNodeWithContentDescription("Убрать из избранного").performClick()
+        compose.onNodeWithText("Here Comes the Sun").performClick()
+        compose.onNodeWithContentDescription("Убрать из избранного").performScrollTo().performClick()
         compose.activityRule.scenario.recreate()
-        compose.onNodeWithContentDescription("В избранное").assertExists().performClick()
+        compose.onNodeWithContentDescription("В избранное").performScrollTo().assertExists().performClick()
     }
     private fun capture(name: String) {
         compose.waitForIdle()

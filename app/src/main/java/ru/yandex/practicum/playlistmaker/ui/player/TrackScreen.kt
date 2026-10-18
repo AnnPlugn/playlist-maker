@@ -22,6 +22,7 @@ import ru.yandex.practicum.playlistmaker.ui.components.*
 import java.util.Locale
 @Composable
 fun TrackScreen(track: Track?, state: LibraryState, vm: PlayerViewModel, back: () -> Unit, favorite: () -> Unit, add: (Long) -> Boolean) {
+    LaunchedEffect(track?.id) { track?.let(vm::prepare) }
     val player by vm.state.collectAsStateWithLifecycle()
     var choose by remember {mutableStateOf(false)}
     val snackbar=remember {SnackbarHostState()}; val scope=rememberCoroutineScope()
@@ -32,18 +33,20 @@ fun TrackScreen(track: Track?, state: LibraryState, vm: PlayerViewModel, back: (
         Box(Modifier.padding(padding).fillMaxSize()) {
             if(track==null) Text(stringResource(R.string.track_missing),Modifier.padding(24.dp))
             else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Cover(track.id.toInt(),Modifier.fillMaxWidth().height(180.dp))
+                Artwork(track,Modifier.size(200.dp))
                 Text(track.trackName,Modifier.fillMaxWidth().padding(top=20.dp),style=MaterialTheme.typography.titleLarge)
                 Text(track.artistName,Modifier.fillMaxWidth().padding(top=8.dp),style=MaterialTheme.typography.bodyLarge)
-                Text(stringResource(if(player.failed) R.string.player_error else R.string.preview_note),Modifier.padding(vertical=16.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if(track.previewUrl.isBlank()) "Архив учебного демо · аудио отсутствует" else stringResource(if(player.failed) R.string.player_error else R.string.preview_note),Modifier.padding(vertical=16.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(player.loading) CircularProgressIndicator(Modifier.size(24.dp))
+                StoreLink(track)
                 Row(Modifier.fillMaxWidth().padding(top=4.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
                     FilledTonalIconButton(onClick={choose=true},modifier=Modifier.size(48.dp)) {Icon(Icons.Default.PlaylistAdd,stringResource(R.string.add_to_playlist))}
-                    FilledIconButton(onClick=vm::toggle,enabled=!player.failed,modifier=Modifier.size(72.dp)) {Icon(if(player.playing) Icons.Default.Pause else Icons.Default.PlayArrow,stringResource(if(player.playing) R.string.pause else R.string.play),Modifier.size(40.dp))}
+                    FilledIconButton(onClick=vm::toggle,enabled=track.previewUrl.isNotEmpty() && (player.ready || player.failed),modifier=Modifier.size(72.dp)) {Icon(if(player.failed) Icons.Default.Refresh else if(player.playing) Icons.Default.Pause else Icons.Default.PlayArrow,stringResource(if(player.playing) R.string.pause else R.string.play),Modifier.size(40.dp))}
                     val liked=track.id in state.favorites
                     FilledTonalIconButton(onClick=favorite,modifier=Modifier.size(48.dp)) {Icon(if(liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,stringResource(if(liked) R.string.remove_favorite else R.string.add_favorite))}
                 }
                 val seekLabel=stringResource(R.string.seek)
-                Slider(modifier=Modifier.semantics {contentDescription=seekLabel},value=player.position.toFloat().coerceIn(0f,player.duration.toFloat()),onValueChange={vm.seek(it.toInt())},valueRange=0f..player.duration.toFloat().coerceAtLeast(1f),enabled=!player.failed)
+                Slider(modifier=Modifier.semantics {contentDescription=seekLabel},value=player.position.toFloat().coerceIn(0f,player.duration.toFloat()),onValueChange={vm.seek(it.toInt())},valueRange=0f..player.duration.toFloat().coerceAtLeast(1f),enabled=player.ready)
                 Text(stringResource(R.string.playback_position,String.format(Locale.ROOT,"%02d:%02d",player.position/60000,player.position/1000%60),String.format(Locale.ROOT,"%02d:%02d",player.duration/60000,player.duration/1000%60)),style=MaterialTheme.typography.bodySmall)
                 val rows=listOf(R.string.duration to track.trackTime,R.string.album to track.album,R.string.year to track.year,R.string.genre to track.genre)
                 rows.forEach { (label,value) -> Row(Modifier.fillMaxWidth().padding(vertical=6.dp)) {Text(stringResource(label),Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant);Text(value)} }

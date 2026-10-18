@@ -1,9 +1,12 @@
 package ru.yandex.practicum.playlistmaker.data
 
 data class TrackDto(val id: Long, val trackName: String, val artistName: String, val trackTimeMillis: Long,
-    val album: String, val year: String, val genre: String)
+    val album: String, val year: String, val genre: String, val previewUrl: String = "",
+    val artworkUrl: String = "", val sourceUrl: String = "", val artistGroup: String = artistName)
 class Storage {
-    val tracksDto = listOf(
+    val tracksDto = realCatalog()
+    // Retain references in previously saved teaching playlists without mixing them into discovery.
+    val legacyTracks = listOf(
         TrackDto(1,"Yesterday (Remastered 2009)","The Beatles",125000,"Help!","1965","Rock"),
         TrackDto(2,"Here Comes The Sun","The Beatles",187000,"Abbey Road","1969","Rock"),
         TrackDto(3,"No Reply","The Beatles",152000,"Beatles for Sale","1964","Rock"),

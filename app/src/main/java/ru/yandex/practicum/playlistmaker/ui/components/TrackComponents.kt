@@ -29,11 +29,28 @@ fun Cover(seed: Int, modifier: Modifier=Modifier) {
 @Composable
 fun TrackListItem(track: Track, click: () -> Unit, trailing: (@Composable () -> Unit)?=null) {
     Row(Modifier.fillMaxWidth().clickable(onClick=click).padding(16.dp,8.dp),verticalAlignment=Alignment.CenterVertically) {
-        Cover(track.id.toInt(),Modifier.size(48.dp)); Spacer(Modifier.width(12.dp))
+        Artwork(track,Modifier.size(52.dp)); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(track.trackName,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyLarge)
             Text(stringResource(R.string.track_subtitle,track.artistName,track.trackTime),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if(trailing!=null) trailing() else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,null,tint=MaterialTheme.colorScheme.outline)
     }
+}
+
+@Composable
+fun Artwork(track: Track, modifier: Modifier=Modifier) {
+    Box(modifier.clip(RoundedCornerShape(8.dp))) {
+        Cover(track.id.toInt(),Modifier.matchParentSize())
+        if(track.artworkUrl.isNotEmpty()) coil.compose.AsyncImage(model=track.artworkUrl.replace("100x100bb", "600x600bb"),
+            contentDescription=null,contentScale=androidx.compose.ui.layout.ContentScale.Crop,modifier=Modifier.matchParentSize())
+    }
+}
+@Composable
+fun StoreLink(track: Track) {
+    val context=androidx.compose.ui.platform.LocalContext.current
+    if(track.sourceUrl.isNotEmpty()) TextButton(onClick={
+        try {context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(track.sourceUrl)))}
+        catch(_: android.content.ActivityNotFoundException) {android.widget.Toast.makeText(context,"Не найден браузер",android.widget.Toast.LENGTH_SHORT).show()}
+    }) {Text("Слушать в Apple Music ↗")}
 }

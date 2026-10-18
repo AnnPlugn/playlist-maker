@@ -1,0 +1,73 @@
+package ru.yandex.practicum.playlistmaker
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.*
+import java.io.FileInputStream
+class DiscoveryUiTest {
+    @get:Rule val compose=createAndroidComposeRule<MainActivity>()
+    private fun scope(name: String) {
+        compose.onNodeWithTag("discovery_scopes").performScrollToNode(hasTestTag("scope_$name"))
+        compose.onNodeWithTag("scope_$name").performClick()
+    }
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        val fd=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /sdcard/Download/playlist-discovery-$name.png")
+        FileInputStream(fd.fileDescriptor).use {it.readBytes()};fd.close()
+    }
+    @Test fun artistFanPlaylistAndSavedCopyAreSearchable() {
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        if(compose.onAllNodes(isOff()).fetchSemanticsNodes().isNotEmpty()) compose.onNode(isToggleable()).performClick()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        capture("home")
+        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithTag("discovery_query").performTextInput("Daft Punk")
+        scope("ARTISTS")
+        compose.onNode(hasText("Daft Punk") and !hasSetTextAction()).performClick()
+        compose.onNodeWithText("Подборка приложения · исполнитель").assertExists()
+        capture("artist")
+        compose.onNodeWithContentDescription("Назад").performClick()
+        scope("FANS")
+        compose.onNodeWithText("After Hours").performClick()
+        compose.onNodeWithText("Сохранить плейлист").performScrollTo().performClick()
+        compose.onNodeWithText("Добавлено в медиатеку").assertExists()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        scope("MINE")
+        compose.onNodeWithTag("discovery_results").performScrollToNode(hasText("After Hours"))
+        compose.onNodeWithText("After Hours").performClick()
+        compose.onNodeWithContentDescription("Ещё").performClick()
+        compose.onNodeWithText("Удалить").performClick()
+        compose.onNodeWithText("Удалить").performClick()
+    }
+    @Test fun queryScopeAndLikesSurviveRecreation() {
+        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithTag("discovery_query").performTextInput("Yesterday")
+        scope("TRACKS")
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithTag("discovery_query").assertTextContains("Yesterday")
+        compose.onNodeWithTag("scope_TRACKS").assertIsSelected()
+        capture("search")
+        compose.onNode(hasText("Yesterday") and !hasSetTextAction()).performClick()
+        val wasLiked=compose.onAllNodesWithContentDescription("Убрать из избранного").fetchSemanticsNodes().isNotEmpty()
+        if(!wasLiked) compose.onNodeWithContentDescription("В избранное").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        scope("LIKED")
+        compose.onNode(hasText("Yesterday") and !hasSetTextAction()).assertExists().performClick()
+        if(!wasLiked) compose.onNodeWithContentDescription("Убрать из избранного").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        if(!wasLiked) compose.onNodeWithText("Ничего не найдено").assertExists()
+    }
+    @Test fun realPreviewLoadsPlaysAndPauses() {
+        compose.onNodeWithText("Поиск").performClick()
+        scope("TRACKS")
+        compose.onNodeWithTag("discovery_query").performTextInput("Yesterday")
+        compose.onNode(hasText("Yesterday") and !hasSetTextAction()).performClick()
+        compose.onNodeWithContentDescription("Воспроизвести").performScrollTo()
+        compose.waitUntil(30000) {compose.onAllNodes(hasContentDescription("Воспроизвести") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithContentDescription("Воспроизвести").performClick()
+        compose.onNodeWithContentDescription("Пауза").assertExists()
+        capture("player")
+        compose.onNodeWithContentDescription("Пауза").performClick()
+        compose.onNodeWithContentDescription("Воспроизвести").assertExists()
+    }
+}

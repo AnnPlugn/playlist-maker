@@ -35,7 +35,7 @@
   <string name="track_count">Треков: %1$d</string>
   <string name="duration_total">%1$d мин</string>
   <string name="search_initial">Введите строку для поиска</string>
-  <string name="search_offline">Демо-каталог · 14 треков · без интернета</string>
+  <string name="search_offline">Каталог: 200 реальных треков. Поиск работает офлайн.</string>
   <string name="search_nothing">Ничего не найдено</string>
   <string name="search_error">Не удалось выполнить поиск. Попробуйте ещё раз.</string>
   <string name="retry">Повторить</string>
@@ -50,12 +50,12 @@
   <string name="already_added">Трек уже есть в этом плейлисте</string>
   <string name="play">Воспроизвести</string>
   <string name="pause">Пауза</string>
-  <string name="preview_note">Демо-звук, 30 секунд. Это тестовая мелодия, не запись выбранного трека.</string>
+  <string name="preview_note">Превью записи из Apple Music. Полная версия — по ссылке ниже.</string>
   <string name="album">Альбом</string>
   <string name="year">Год</string>
   <string name="genre">Жанр</string>
   <string name="duration">Длительность</string>
-  <string name="player_error">Не удалось воспроизвести демо-звук</string>
+  <string name="player_error">Превью недоступно. Проверьте интернет и повторите попытку.</string>
   <string name="track_missing">Трек не найден</string>
   <string name="playlist_missing">Плейлист не найден</string>
   <string name="share_playlist">Поделиться плейлистом</string>
