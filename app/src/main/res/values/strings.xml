@@ -4,6 +4,20 @@
     <string name="playlists">Плейлисты</string>
     <string name="favorites">Избранное</string>
     <string name="settings">Настройки</string>
-    <string name="button_pressed">Нажата кнопка \&quot;%1$s\&quot;</string>
     <string name="back">Назад</string>
+    <string name="search_action">Найти треки</string>
+    <string name="clear_search">Очистить поиск</string>
+    <string name="search_hint">Введите название трека или исполнителя</string>
+    <string name="dark_theme">Тёмная тема</string>
+    <string name="share_app">Поделиться приложением</string>
+    <string name="contact_developer">Написать разработчикам</string>
+    <string name="agreement">Пользовательское соглашение</string>
+    <string name="support_email">a.plygun2000@yandex.ru</string>
+    <string name="email_subject">Сообщение разработчикам и разработчицам приложения Playlist Maker</string>
+    <string name="email_body">Спасибо разработчикам и разработчицам за крутое приложение!</string>
+    <string name="agreement_url">https://yandex.ru/legal/practicum_offer/</string>
+    <string name="share_text">Создавайте свои музыкальные подборки в Playlist Maker. Учебный проект: https://practicum.yandex.ru/android-developer/</string>
+    <string name="no_handler">На устройстве нет подходящего приложения</string>
+    <string name="demo_label">Демо-коллекция</string>
+    <string name="soon">Здесь появится ваша музыка</string>
 </resources>
