@@ -1,5 +1,6 @@
 package ru.yandex.practicum.playlistmaker
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -37,9 +38,13 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             PlaylistTheme {
-                HomeScreen(onItemClick = { title ->
-                    Toast.makeText(this, getString(R.string.button_pressed, title), Toast.LENGTH_SHORT).show()
-                })
+                HomeScreen(
+                    onSearch = { startActivity(Intent(this, SearchActivity::class.java)) },
+                    onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+                    onPlaceholder = { title ->
+                        Toast.makeText(this, getString(R.string.button_pressed, title), Toast.LENGTH_SHORT).show()
+                    }
+                )
             }
         }
     }
@@ -62,7 +67,11 @@ fun PlaylistTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun HomeScreen(onItemClick: (String) -> Unit) {
+private fun HomeScreen(
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    onPlaceholder: (String) -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize().background(PlaylistBlue).statusBarsPadding()
     ) {
@@ -75,20 +84,22 @@ private fun HomeScreen(onItemClick: (String) -> Unit) {
             color = Color.White
         ) {
             Column(Modifier.navigationBarsPadding().padding(top = 8.dp)) {
-                MenuRow(stringResource(R.string.search), Icons.Default.Search, onItemClick)
-                MenuRow(stringResource(R.string.playlists), Icons.Default.LibraryMusic, onItemClick)
-                MenuRow(stringResource(R.string.favorites), Icons.Default.FavoriteBorder, onItemClick)
-                MenuRow(stringResource(R.string.settings), Icons.Default.Settings, onItemClick)
+                val playlists = stringResource(R.string.playlists)
+                val favorites = stringResource(R.string.favorites)
+                MenuRow(stringResource(R.string.search), Icons.Default.Search, onSearch)
+                MenuRow(playlists, Icons.Default.LibraryMusic) { onPlaceholder(playlists) }
+                MenuRow(favorites, Icons.Default.FavoriteBorder) { onPlaceholder(favorites) }
+                MenuRow(stringResource(R.string.settings), Icons.Default.Settings, onSettings)
             }
         }
     }
 }
 
 @Composable
-private fun MenuRow(title: String, icon: ImageVector, onClick: (String) -> Unit) {
+private fun MenuRow(title: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .clickable(role = Role.Button) { onClick(title) }
+            .clickable(role = Role.Button) { onClick() }
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -104,5 +115,5 @@ private fun MenuRow(title: String, icon: ImageVector, onClick: (String) -> Unit)
 @Preview(showBackground = true)
 @Composable
 private fun HomePreview() {
-    PlaylistTheme { HomeScreen(onItemClick = {}) }
+    PlaylistTheme { HomeScreen(onSearch = {}, onSettings = {}, onPlaceholder = {}) }
 }
