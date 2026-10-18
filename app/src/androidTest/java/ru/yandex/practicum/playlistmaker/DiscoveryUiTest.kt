@@ -15,6 +15,23 @@ class DiscoveryUiTest {
         val fd=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /sdcard/Download/playlist-discovery-$name.png")
         FileInputStream(fd.fileDescriptor).use {it.readBytes()};fd.close()
     }
+    @Test fun artistCarouselSupportsMouseButtonsAndTouchSwipes() {
+        compose.onNodeWithTag("discovery_home").performScrollToNode(hasTestTag("artists_carousel"))
+        compose.onNodeWithTag("artists_carousel_previous").assertIsNotEnabled()
+        compose.onNodeWithTag("artists_carousel_next").performClick()
+        compose.onNodeWithTag("artists_carousel_previous").assertIsEnabled().performClick()
+        compose.onNodeWithText("The Beatles").assertIsDisplayed()
+        compose.onNodeWithTag("artists_carousel_list").performTouchInput {swipeLeft()}
+        compose.onNodeWithTag("artists_carousel_previous").assertIsEnabled()
+        repeat(21) {
+            if(compose.onAllNodes(hasTestTag("artists_carousel_next") and isEnabled()).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithTag("artists_carousel_next").performClick()
+            }
+        }
+        compose.onNodeWithTag("artists_carousel_next").assertIsNotEnabled()
+        compose.onNodeWithText("Nirvana").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Подборка приложения · исполнитель").assertIsDisplayed()
+    }
     @Test fun artistFanPlaylistAndSavedCopyAreSearchable() {
         compose.onNodeWithContentDescription("Настройки").performClick()
         if(compose.onAllNodes(isOff()).fetchSemanticsNodes().isNotEmpty()) compose.onNode(isToggleable()).performClick()

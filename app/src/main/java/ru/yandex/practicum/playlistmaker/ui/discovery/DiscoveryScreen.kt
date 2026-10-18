@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,10 +58,8 @@ fun DiscoveryHome(catalog: List<Track>, state: LibraryState, search: ()->Unit, p
             Text("200 треков · 21 исполнитель",color=Color(0xFFD4E3D8),style=MaterialTheme.typography.bodyMedium)
             Button(search,Modifier.padding(top=18.dp)) {Icon(Icons.Default.Search,null);Spacer(Modifier.width(8.dp));Text("Поиск")}
         }}
-        item {Heading("Собрано для тебя")}
-        item {LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {items(discovery.fans,key={it.id}) {CollectionCard(it,openCollection)}}}
-        item {Heading("Исполнители")}
-        item {LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {items(discovery.artists,key={it.id}) {CollectionCard(it,openCollection)}}}
+        item {CollectionCarousel("Собрано для тебя",discovery.fans,"fan_carousel",openCollection)}
+        item {CollectionCarousel("Исполнители",discovery.artists,"artists_carousel",openCollection)}
         item {Heading(if(state.history.isEmpty()) "Начни с этих треков" else "Недавно слушали")}
         val recent=state.history.mapNotNull {id->catalog.find {it.id==id}}.ifEmpty {catalog.filterIndexed {i,_->i%10==0}.take(8)}
         items(recent,key={it.id}) {TrackListItem(it,{openTrack(it.id)})}
@@ -87,8 +87,7 @@ fun DiscoverySearch(catalog: List<Track>,state: LibraryState,back: ()->Unit,open
                 Text(if(scope==SearchScope.LIKED) "Добавляйте треки сердечком в избранное" else "Попробуйте другое название или категорию")
             }}
             if(results.artists.isNotEmpty()) {
-                item {Heading("Исполнители · ${results.artists.size}")}
-                item {LazyRow(contentPadding=PaddingValues(horizontal=16.dp)) {items(results.artists,key={it.id}) {CollectionCard(it,openCollection)}}}
+                item {CollectionCarousel("Исполнители · ${results.artists.size}",results.artists,"search_artists_carousel",openCollection)}
             }
             if(results.collections.isNotEmpty()) {
                 item {Heading("Подборки · ${results.collections.size}")}
@@ -129,6 +128,30 @@ fun CollectionScreen(collection: MusicCollection?,all: List<MusicCollection>,bac
                     items(all.filter {!it.artist && it.tracks.any {t->t.artistGroup==collection.title}},key={"related${it.id}"}) {CollectionRow(it) {openCollection(it.id)}}
                 }
             }
+        }
+    }
+}
+
+/** Touch swipes remain native; explicit controls also work with an emulator mouse. */
+@Composable
+private fun CollectionCarousel(title: String, collections: List<MusicCollection>, tag: String, open: (Long)->Unit) {
+    val list=rememberLazyListState()
+    val scope=rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().testTag(tag)) {
+        Row(Modifier.fillMaxWidth().padding(start=20.dp,end=8.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            IconButton(onClick={scope.launch {list.animateScrollToItem((list.firstVisibleItemIndex-1).coerceAtLeast(0))}},
+                enabled=list.canScrollBackward && !list.isScrollInProgress,modifier=Modifier.testTag("${tag}_previous")) {
+                Icon(Icons.Default.ChevronLeft,"$title: назад")
+            }
+            IconButton(onClick={scope.launch {list.animateScrollToItem((list.firstVisibleItemIndex+1).coerceAtMost(collections.lastIndex))}},
+                enabled=list.canScrollForward && !list.isScrollInProgress,modifier=Modifier.testTag("${tag}_next")) {
+                Icon(Icons.Default.ChevronRight,"$title: вперёд")
+            }
+        }
+        LazyRow(Modifier.fillMaxWidth().testTag("${tag}_list"),state=list,
+            contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            items(collections,key={it.id}) {CollectionCard(it,open)}
         }
     }
 }
