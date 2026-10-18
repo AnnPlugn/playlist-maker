@@ -1,0 +1,39 @@
+package ru.yandex.practicum.playlistmaker.ui.components
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import ru.yandex.practicum.playlistmaker.R
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ru.yandex.practicum.playlistmaker.domain.Track
+private val colors=listOf(Color(0xFF8D72E1),Color(0xFF218CA6),Color(0xFFB36C42),Color(0xFF4B7C68))
+@Composable
+fun Cover(seed: Int, modifier: Modifier=Modifier) {
+    val color=colors[Math.floorMod(seed,colors.size)]
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(color,color.copy(alpha=.55f),Color(0xFF202534)))),contentAlignment=Alignment.Center) {
+        Icon(Icons.Default.MusicNote,null,Modifier.fillMaxSize(.45f),tint=Color.White.copy(alpha=.9f))
+    }
+}
+@Composable
+fun TrackListItem(track: Track, click: () -> Unit, trailing: (@Composable () -> Unit)?=null) {
+    Row(Modifier.fillMaxWidth().clickable(onClick=click).padding(16.dp,8.dp),verticalAlignment=Alignment.CenterVertically) {
+        Cover(track.id.toInt(),Modifier.size(48.dp)); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.trackName,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.track_subtitle,track.artistName,track.trackTime),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if(trailing!=null) trailing() else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,null,tint=MaterialTheme.colorScheme.outline)
+    }
+}

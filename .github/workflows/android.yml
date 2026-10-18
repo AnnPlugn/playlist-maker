@@ -16,5 +16,5 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build app, compile UI tests and run Android Lint
-        run: ./gradlew assembleDebug assembleDebugAndroidTest lintDebug
+      - name: Build app, run unit tests and Android Lint
+        run: ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
