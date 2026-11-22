@@ -1,6 +1,8 @@
 package ru.yandex.practicum.playlistmaker.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,9 +28,10 @@ fun Cover(seed: Int, modifier: Modifier=Modifier) {
         Icon(Icons.Default.MusicNote,null,Modifier.fillMaxSize(.45f),tint=Color.White.copy(alpha=.9f))
     }
 }
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TrackListItem(track: Track, click: () -> Unit, trailing: (@Composable () -> Unit)?=null) {
-    Row(Modifier.fillMaxWidth().clickable(onClick=click).padding(16.dp,8.dp),verticalAlignment=Alignment.CenterVertically) {
+fun TrackListItem(track: Track, click: () -> Unit, trailing: (@Composable () -> Unit)?=null, onLongClick: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick=click, onLongClick=onLongClick).padding(16.dp,8.dp),verticalAlignment=Alignment.CenterVertically) {
         Artwork(track,Modifier.size(52.dp)); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(track.trackName,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyLarge)
@@ -42,7 +45,7 @@ fun TrackListItem(track: Track, click: () -> Unit, trailing: (@Composable () -> 
 fun Artwork(track: Track, modifier: Modifier=Modifier) {
     Box(modifier.clip(RoundedCornerShape(8.dp))) {
         Cover(track.id.toInt(),Modifier.matchParentSize())
-        if(track.artworkUrl.isNotEmpty()) coil.compose.AsyncImage(model=track.artworkUrl.replace("100x100bb", "600x600bb"),
+        if(track.artworkUrl.isNotEmpty()) coil.compose.AsyncImage(model=track.artworkUrl,
             contentDescription=null,contentScale=androidx.compose.ui.layout.ContentScale.Crop,modifier=Modifier.matchParentSize())
     }
 }

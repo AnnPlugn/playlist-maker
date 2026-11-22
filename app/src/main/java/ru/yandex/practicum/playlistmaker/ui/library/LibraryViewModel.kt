@@ -11,6 +11,7 @@ class LibraryViewModel(private val library: LibraryRepository, private val track
     fun clearHistory()=library.clearHistory()
     fun theme(dark: Boolean)=library.setDarkTheme(dark)
     fun save(id: Long?, name: String, description: String)=library.savePlaylist(id,name,description)
+    fun cover(id: Long, uri: String?)=library.updatePlaylistCover(id,uri)
     fun delete(id: Long)=library.deletePlaylist(id)
     fun add(playlistId: Long, trackId: Long)=library.addTrack(playlistId,trackId)
     fun remove(playlistId: Long, trackId: Long)=library.removeTrack(playlistId,trackId)

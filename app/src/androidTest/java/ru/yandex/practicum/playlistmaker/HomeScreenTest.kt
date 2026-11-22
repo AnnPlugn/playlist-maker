@@ -54,7 +54,7 @@ class HomeScreenTest {
         compose.onNodeWithText("The Beatles · Essentials").performClick()
         compose.onNodeWithText("Yesterday").performScrollTo().assertIsDisplayed()
         back()
-        compose.onNodeWithText("Новый плейлист").performClick()
+        compose.onNodeWithContentDescription("Новый плейлист").performClick()
         compose.onNode(hasSetTextAction() and hasText("Название")).performTextInput("UI test playlist")
         compose.onNode(hasSetTextAction() and hasText("Описание")).performTextInput("Temporary test")
         compose.onNodeWithText("Сохранить").performScrollTo().performClick()

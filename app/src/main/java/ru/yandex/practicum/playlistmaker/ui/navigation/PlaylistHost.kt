@@ -12,6 +12,7 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.compose.*
 import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
 import ru.yandex.practicum.playlistmaker.R
 import ru.yandex.practicum.playlistmaker.ui.discovery.*
 import ru.yandex.practicum.playlistmaker.domain.Discovery
@@ -34,12 +35,12 @@ fun PlaylistHost(navController: NavHostController, library: LibraryViewModel) {
     val topRoutes=setOf(Screen.DISCOVER.name,Screen.SEARCH.name,Screen.PLAYLISTS.name,Screen.FAVORITES.name,Screen.SETTINGS.name)
     Scaffold(contentWindowInsets=WindowInsets(0),bottomBar={if(route in topRoutes) {
         NavigationBar {
-            val tabs=listOf(Triple(Screen.DISCOVER,R.string.search,Icons.Default.Search),Triple(Screen.PLAYLISTS,R.string.library,Icons.Default.LibraryMusic),Triple(Screen.SETTINGS,R.string.settings,Icons.Default.Settings))
+            val tabs=listOf(Triple(Screen.SEARCH,R.string.search,Icons.Default.Search),Triple(Screen.PLAYLISTS,R.string.library,Icons.Default.LibraryMusic),Triple(Screen.SETTINGS,R.string.settings,Icons.Default.Settings))
             tabs.forEach { (screen,label,icon) -> NavigationBarItem(selected=route==screen.name || (screen==Screen.PLAYLISTS && route==Screen.FAVORITES.name),onClick={tab(screen)},icon={Icon(icon,null)},label={Text(stringResource(label))}) }
         }
     }}) { padding ->
         NavHost(navController,Screen.MAIN.name,Modifier.padding(padding).consumeWindowInsets(padding)) {
-            composable(Screen.MAIN.name) {DiscoveryHome(library.catalog,state,{go(Screen.DISCOVER)},{go(Screen.PLAYLISTS)},{go(Screen.FAVORITES)},{go(Screen.SETTINGS)},{go(Screen.SEARCH)},openTrack,{navController.navigate("COLLECTION/$it")})}
+            composable(Screen.MAIN.name) {DiscoveryHome(library.catalog,state,{go(Screen.SEARCH)},{go(Screen.PLAYLISTS)},{go(Screen.FAVORITES)},{go(Screen.SETTINGS)},{go(Screen.SEARCH)},openTrack,{navController.navigate("COLLECTION/$it")},{go(Screen.DISCOVER)})}
             composable(Screen.DISCOVER.name) {DiscoverySearch(library.catalog,state,back,openTrack,{navController.navigate("COLLECTION/$it")},{navController.navigate("PLAYLIST/$it")})}
             composable("COLLECTION/{id}",arguments=listOf(navArgument("id") {type=NavType.LongType})) {stack ->
                 CollectionScreen(discovery.collections.find {it.id==stack.arguments!!.getLong("id")},discovery.collections,back,openTrack,{navController.navigate("COLLECTION/$it")}) {c->
@@ -52,7 +53,7 @@ fun PlaylistHost(navController: NavHostController, library: LibraryViewModel) {
                 LibraryScreen(state,library.tracks(state.favorites),if(screen==Screen.FAVORITES) 0 else 1,
                     {tab(if(it==0) Screen.FAVORITES else Screen.PLAYLISTS)},back,
                     {navController.navigate("${Screen.EDIT.name}/0")},
-                    {navController.navigate("${Screen.PLAYLIST.name}/$it")},openTrack,library.catalog)
+                    {navController.navigate("${Screen.PLAYLIST.name}/$it")},openTrack,library.catalog,library::favorite)
             }}
             composable("${Screen.TRACK.name}/{id}",arguments=listOf(navArgument("id") {type=NavType.LongType})) {stack ->
                 val id=stack.arguments!!.getLong("id")
@@ -60,14 +61,16 @@ fun PlaylistHost(navController: NavHostController, library: LibraryViewModel) {
                 TrackScreen(library.track(id),state,player,back,{library.favorite(id)},{library.add(it,id)})
             }
             composable("${Screen.PLAYLIST.name}/{id}",arguments=listOf(navArgument("id") {type=NavType.LongType})) {stack ->
-                val id=stack.arguments!!.getLong("id"); val playlist=state.playlists.find {it.id==id}
+                val id=stack.arguments!!.getLong("id")
+                val playlistVm: PlaylistViewModel = koinViewModel(parameters = { parametersOf(id) })
+                val playlist by playlistVm.playlist.collectAsStateWithLifecycle(initialValue = null)
                 PlaylistScreen(playlist,library.tracks(playlist?.trackIds ?: emptyList()),back,
                     {navController.navigate("${Screen.EDIT.name}/$id")},
                     {library.delete(id);back()},{library.remove(id,it)},openTrack)
             }
             composable("${Screen.EDIT.name}/{id}",arguments=listOf(navArgument("id") {type=NavType.LongType})) {stack ->
                 val id=stack.arguments!!.getLong("id")
-                EditPlaylistScreen(state.playlists.find {it.id==id},back) {name,description -> library.save(id.takeIf {it!=0L},name,description);back()}
+                EditPlaylistScreen(state.playlists.find {it.id==id},back) {name,description,coverUri -> val savedId=library.save(id.takeIf {it!=0L},name,description); if(coverUri!=null) library.cover(savedId,coverUri); back()}
             }
         }
     }

@@ -1,5 +1,14 @@
 package ru.yandex.practicum.playlistmaker.ui.library
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import android.net.Uri
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,7 +46,8 @@ fun PlaylistScreen(playlist: Playlist?, tracks: List<Track>, back: () -> Unit, e
         else LazyColumn(Modifier.padding(padding)) {
             item {Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 val cover=tracks.firstOrNull()
-                if(cover!=null) Artwork(cover,Modifier.fillMaxWidth().height(220.dp)) else Cover(playlist.cover,Modifier.fillMaxWidth().height(220.dp))
+                if(playlist.coverImageUri != null) AsyncImage(model=playlist.coverImageUri,contentDescription=stringResource(R.string.playlist_cover),contentScale=ContentScale.Crop,modifier=Modifier.fillMaxWidth().height(220.dp))
+                else if(cover!=null) Artwork(cover,Modifier.fillMaxWidth().height(220.dp)) else Cover(playlist.cover,Modifier.fillMaxWidth().height(220.dp))
                 Text(playlist.name,Modifier.padding(top=20.dp),style=MaterialTheme.typography.headlineMedium)
                 if(playlist.description.isNotBlank()) Text(playlist.description,Modifier.padding(top=8.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.playlist_summary,stringResource(R.string.track_count,tracks.size),stringResource(R.string.duration_total,tracks.sumOf {it.durationMillis}/60000)),Modifier.padding(vertical=12.dp))
@@ -50,16 +60,56 @@ fun PlaylistScreen(playlist: Playlist?, tracks: List<Track>, back: () -> Unit, e
     if(confirm && playlist!=null) AlertDialog(onDismissRequest={confirm=false},title={Text(stringResource(R.string.delete_playlist))},text={Text(stringResource(R.string.delete_playlist_body,playlist.name))},
         confirmButton={TextButton(onClick={confirm=false;delete()}) {Text(stringResource(R.string.delete))}},dismissButton={TextButton(onClick={confirm=false}) {Text(stringResource(R.string.cancel))}})
 }
+/** Copies the selected picture into app-private storage: URI remains valid after reboot. */
+private fun copyCover(context: android.content.Context, uri: Uri): String? = try {
+    val directory = File(context.filesDir, "playlist_covers").apply { mkdirs() }
+    val destination = File.createTempFile("cover_", ".img", directory)
+    try {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            destination.outputStream().use { output -> input.copyTo(output) }
+        } ?: throw java.io.IOException("Image unavailable")
+        Uri.fromFile(destination).toString()
+    } catch (e: Exception) {
+        destination.delete()
+        throw e
+    }
+} catch (_: Exception) { null }
+
 @Composable
-fun EditPlaylistScreen(playlist: Playlist?, back: () -> Unit, save: (String,String) -> Unit) {
-    var name by rememberSaveable(playlist?.id) {mutableStateOf(playlist?.name ?: "")}
-    var description by rememberSaveable(playlist?.id) {mutableStateOf(playlist?.description ?: "")}
-    Page(stringResource(if(playlist==null) R.string.new_playlist else R.string.edit_playlist),back) { padding ->
-        Column(Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Cover(playlist?.cover ?: 0,Modifier.fillMaxWidth().height(160.dp))
-            OutlinedTextField(name,{name=it.take(100)},label={Text(stringResource(R.string.playlist_name))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            OutlinedTextField(description,{description=it.take(500)},label={Text(stringResource(R.string.playlist_description))},minLines=2,maxLines=4,modifier=Modifier.fillMaxWidth())
-            Button(onClick={save(name,description)},enabled=name.isNotBlank(),modifier=Modifier.fillMaxWidth()) {Text(stringResource(R.string.save))}
+fun EditPlaylistScreen(playlist: Playlist?, back: () -> Unit, save: (String, String, String?) -> Unit) {
+    var name by rememberSaveable(playlist?.id) { mutableStateOf(playlist?.name ?: "") }
+    var description by rememberSaveable(playlist?.id) { mutableStateOf(playlist?.description ?: "") }
+    var coverUri by rememberSaveable(playlist?.id) { mutableStateOf(playlist?.coverImageUri) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        uri?.let { selected ->
+            scope.launch {
+                val persisted = withContext(Dispatchers.IO) { copyCover(context, selected) }
+                if (persisted != null) coverUri = persisted
+            }
+        }
+    }
+    Page(stringResource(if (playlist == null) R.string.new_playlist else R.string.edit_playlist), back) { padding ->
+        Column(Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.fillMaxWidth().height(205.dp), contentAlignment = Alignment.Center) {
+                if (coverUri != null) AsyncImage(model = coverUri, contentDescription = stringResource(R.string.playlist_cover),
+                    modifier = Modifier.size(205.dp), contentScale = ContentScale.Crop)
+                else Cover(playlist?.cover ?: 0, Modifier.size(205.dp))
+            }
+            OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.add_cover))
+            }
+            OutlinedTextField(name, { name = it.take(100) }, label = { Text(stringResource(R.string.playlist_name)) },
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(description, { description = it.take(500) }, label = { Text(stringResource(R.string.playlist_description)) },
+                minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { save(name, description, coverUri) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save))
+            }
         }
     }
 }

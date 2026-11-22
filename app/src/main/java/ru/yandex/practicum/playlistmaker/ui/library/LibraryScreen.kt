@@ -12,12 +12,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import ru.yandex.practicum.playlistmaker.R
 import ru.yandex.practicum.playlistmaker.domain.*
 import ru.yandex.practicum.playlistmaker.ui.components.*
 @Composable
 fun LibraryScreen(state: LibraryState, favorites: List<Track>, selected: Int, onTab: (Int) -> Unit, back: () -> Unit,
-    create: () -> Unit, openPlaylist: (Long) -> Unit, openTrack: (Long) -> Unit, catalog: List<Track> = emptyList()) {
+    create: () -> Unit, openPlaylist: (Long) -> Unit, openTrack: (Long) -> Unit, catalog: List<Track> = emptyList(), removeFavorite: (Long) -> Unit = {}) {
     Page(stringResource(R.string.library),back) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             TabRow(selectedTabIndex=selected) {
@@ -26,19 +31,24 @@ fun LibraryScreen(state: LibraryState, favorites: List<Track>, selected: Int, on
             }
             if(selected==0) {
                 if(favorites.isEmpty()) Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {Text(stringResource(R.string.empty_favorites))}
-                else LazyColumn {items(favorites,key={it.id}) {TrackListItem(it,{openTrack(it.id)})}}
+                else LazyColumn {items(favorites,key={it.id}) { track -> TrackListItem(track,{openTrack(track.id)}, onLongClick={removeFavorite(track.id)}); HorizontalDivider(thickness=0.5.dp)}}
             } else {
-                Button(onClick=create,modifier=Modifier.align(Alignment.CenterHorizontally).padding(16.dp)) {Text(stringResource(R.string.new_playlist))}
-                if(state.playlists.isEmpty()) Text(stringResource(R.string.empty_playlists),Modifier.padding(24.dp))
-                LazyVerticalGrid(modifier=Modifier.testTag("playlist_grid"),columns=GridCells.Fixed(2),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+                Box(Modifier.fillMaxSize()) {
+                if(state.playlists.isEmpty()) Text(stringResource(R.string.empty_playlists),Modifier.align(Alignment.Center).padding(24.dp))
+                LazyVerticalGrid(modifier=Modifier.fillMaxSize().testTag("playlist_grid"),columns=GridCells.Fixed(2),contentPadding=PaddingValues(start=16.dp,end=16.dp,top=16.dp,bottom=96.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
                     items(state.playlists,key={it.id}) { playlist ->
                         Column(Modifier.clickable {openPlaylist(playlist.id)}) {
                             val cover=catalog.find {it.id==playlist.trackIds.firstOrNull()}
-                            if(cover!=null) Artwork(cover,Modifier.fillMaxWidth().aspectRatio(1f)) else Cover(playlist.cover,Modifier.fillMaxWidth().aspectRatio(1f))
+                            if(playlist.coverImageUri != null) AsyncImage(model=playlist.coverImageUri,contentDescription=playlist.name,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxWidth().aspectRatio(1f))
+                            else if(cover!=null) Artwork(cover,Modifier.fillMaxWidth().aspectRatio(1f)) else Cover(playlist.cover,Modifier.fillMaxWidth().aspectRatio(1f))
                             Text(playlist.name,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=8.dp),style=MaterialTheme.typography.titleSmall)
                             Text(stringResource(R.string.track_count,playlist.trackIds.size),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
+                FloatingActionButton(onClick=create,modifier=Modifier.align(Alignment.BottomEnd).padding(24.dp),shape=CircleShape) {
+                    Icon(Icons.Default.Add,stringResource(R.string.new_playlist))
+                }
                 }
             }
         }

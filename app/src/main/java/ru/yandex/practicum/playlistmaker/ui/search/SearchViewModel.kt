@@ -4,10 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import ru.yandex.practicum.playlistmaker.domain.SearchHistoryRepository
 import ru.yandex.practicum.playlistmaker.domain.*
 sealed interface SearchState {
     data object Initial : SearchState
@@ -15,20 +19,34 @@ sealed interface SearchState {
     data class Success(val foundList: List<Track>) : SearchState
     data object Fail : SearchState
 }
-class SearchViewModel(private val repository: TracksRepository, private val savedState: SavedStateHandle) : ViewModel() {
+class SearchViewModel(private val repository: TracksRepository, private val savedState: SavedStateHandle, private val history: SearchHistoryRepository? = null) : ViewModel() {
+    val historyTerms: Flow<List<String>> = history?.entries ?: flowOf(emptyList())
+    fun clearHistory() { history?.clear() }
     val query = savedState.getStateFlow("query","")
     private val state=MutableStateFlow<SearchState>(SearchState.Initial)
     val searchScreenState=state.asStateFlow()
     private var job: Job?=null
+    private var debounce: Job?=null
     fun updateQuery(value: String) {
-        job?.cancel(); savedState["query"]=value; state.value=SearchState.Initial
+        job?.cancel()
+        debounce?.cancel()
+        savedState["query"] = value
+        state.value = SearchState.Initial
+        if (value.isNotBlank()) {
+            debounce = viewModelScope.launch { delay(650); performSearch() }
+        }
     }
     fun clearSearch() = updateQuery("")
     fun searchTracks() {
+        debounce?.cancel()
+        performSearch()
+    }
+    private fun performSearch() {
         val expression=query.value.trim()
         job?.cancel()
         if(expression.isEmpty()) {state.value=SearchState.Initial; return}
         state.value=SearchState.Searching
+        history?.addEntry(expression)
         job=viewModelScope.launch {
             try { val results=repository.searchTracksContains(expression); ensureActive(); state.value=SearchState.Success(results) }
             catch(e: CancellationException) {throw e}

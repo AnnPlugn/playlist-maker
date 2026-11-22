@@ -1,5 +1,6 @@
 package ru.yandex.practicum.playlistmaker.ui.player
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,7 @@ import ru.yandex.practicum.playlistmaker.R
 import ru.yandex.practicum.playlistmaker.domain.*
 import ru.yandex.practicum.playlistmaker.ui.components.*
 import java.util.Locale
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackScreen(track: Track?, state: LibraryState, vm: PlayerViewModel, back: () -> Unit, favorite: () -> Unit, add: (Long) -> Boolean) {
     LaunchedEffect(track?.id) { track?.let(vm::prepare) }
@@ -54,8 +56,20 @@ fun TrackScreen(track: Track?, state: LibraryState, vm: PlayerViewModel, back: (
             SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter))
         }
     }
-    if(choose) AlertDialog(onDismissRequest={choose=false},title={Text(stringResource(R.string.choose_playlist))},text={
-        Column {state.playlists.forEach { playlist -> TextButton(onClick={val ok=add(playlist.id);choose=false;scope.launch {snackbar.showSnackbar(if(ok) added else duplicate)}}) {Text(playlist.name)} }
-            if(state.playlists.isEmpty()) Text(stringResource(R.string.empty_playlists))}
-    },confirmButton={TextButton(onClick={choose=false}) {Text(stringResource(R.string.close))}})
+    if (choose) {
+        ModalBottomSheet(onDismissRequest = { choose = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Text(stringResource(R.string.choose_playlist), Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.titleLarge)
+            if (state.playlists.isEmpty()) Text(stringResource(R.string.empty_playlists), Modifier.padding(24.dp))
+            state.playlists.forEach { playlist ->
+                ListItem(headlineContent = { Text(playlist.name) },
+                    supportingContent = { Text(stringResource(R.string.track_count, playlist.trackIds.size)) },
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        val ok = add(playlist.id)
+                        choose = false
+                        scope.launch { snackbar.showSnackbar(if(ok) added else duplicate) }
+                    })
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
 }
