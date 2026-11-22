@@ -35,7 +35,11 @@
   <string name="track_count">Треков: %1$d</string>
   <string name="duration_total">%1$d мин</string>
   <string name="search_initial">Введите строку для поиска</string>
-  <string name="search_offline">Каталог: 200 реальных треков. Поиск работает офлайн.</string>
+  <string name="catalog_hint">Рекомендации из локального каталога. Для поиска используйте iTunes API.</string>
+  <string name="search_history">История поисковых запросов</string>
+  <string name="refresh">Обновить</string>
+  <string name="add_cover">Выбрать обложку</string>
+  <string name="playlist_cover">Обложка плейлиста</string>
   <string name="search_nothing">Ничего не найдено</string>
   <string name="search_error">Не удалось выполнить поиск. Попробуйте ещё раз.</string>
   <string name="retry">Повторить</string>

@@ -37,7 +37,8 @@ class DiscoveryUiTest {
         if(compose.onAllNodes(isOff()).fetchSemanticsNodes().isNotEmpty()) compose.onNode(isToggleable()).performClick()
         compose.onNodeWithContentDescription("Назад").performClick()
         capture("home")
-        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithTag("discovery_home").performScrollToNode(hasText("Подборки и фильтры"))
+        compose.onNodeWithText("Подборки и фильтры").performClick()
         compose.onNodeWithTag("discovery_query").performTextInput("Daft Punk")
         scope("ARTISTS")
         compose.onNode(hasText("Daft Punk") and !hasSetTextAction()).performClick()
@@ -57,7 +58,8 @@ class DiscoveryUiTest {
         compose.onNodeWithText("Удалить").performClick()
     }
     @Test fun queryScopeAndLikesSurviveRecreation() {
-        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithTag("discovery_home").performScrollToNode(hasText("Подборки и фильтры"))
+        compose.onNodeWithText("Подборки и фильтры").performClick()
         compose.onNodeWithTag("discovery_query").performTextInput("Yesterday")
         scope("TRACKS")
         compose.activityRule.scenario.recreate()
@@ -75,7 +77,8 @@ class DiscoveryUiTest {
         if(!wasLiked) compose.onNodeWithText("Ничего не найдено").assertExists()
     }
     @Test fun realPreviewLoadsPlaysAndPauses() {
-        compose.onNodeWithText("Поиск").performClick()
+        compose.onNodeWithTag("discovery_home").performScrollToNode(hasText("Подборки и фильтры"))
+        compose.onNodeWithText("Подборки и фильтры").performClick()
         scope("TRACKS")
         compose.onNodeWithTag("discovery_query").performTextInput("Yesterday")
         compose.onNode(hasText("Yesterday") and !hasSetTextAction()).performClick()

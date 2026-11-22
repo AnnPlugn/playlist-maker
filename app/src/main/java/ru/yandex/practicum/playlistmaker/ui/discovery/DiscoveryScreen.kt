@@ -40,7 +40,7 @@ private fun CollectionCard(collection: MusicCollection, open: (Long)->Unit) {
     }
 }
 @Composable
-fun DiscoveryHome(catalog: List<Track>, state: LibraryState, search: ()->Unit, playlists: ()->Unit, favorites: ()->Unit, settings: ()->Unit, course: ()->Unit, openTrack: (Long)->Unit, openCollection: (Long)->Unit) {
+fun DiscoveryHome(catalog: List<Track>, state: LibraryState, search: ()->Unit, playlists: ()->Unit, favorites: ()->Unit, settings: ()->Unit, course: ()->Unit, openTrack: (Long)->Unit, openCollection: (Long)->Unit, browse: () -> Unit = {}) {
     val discovery=remember(catalog) {Discovery(catalog)}
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag("discovery_home"),contentPadding=PaddingValues(bottom=24.dp)) {
         item {Row(Modifier.fillMaxWidth().padding(20.dp,12.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -63,7 +63,10 @@ fun DiscoveryHome(catalog: List<Track>, state: LibraryState, search: ()->Unit, p
         item {Heading(if(state.history.isEmpty()) "Начни с этих треков" else "Недавно слушали")}
         val recent=state.history.mapNotNull {id->catalog.find {it.id==id}}.ifEmpty {catalog.filterIndexed {i,_->i%10==0}.take(8)}
         items(recent,key={it.id}) {TrackListItem(it,{openTrack(it.id)})}
-        item {TextButton(course,Modifier.padding(12.dp)) {Text("Учебный поиск")}}
+        item {Row(Modifier.padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            TextButton(browse) {Text("Подборки и фильтры")}
+            TextButton(course) {Text("Учебный поиск")}
+        }}
     }
 }
 @Composable
