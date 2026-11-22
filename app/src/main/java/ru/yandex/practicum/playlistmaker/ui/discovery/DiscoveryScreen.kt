@@ -102,7 +102,24 @@ fun DiscoverySearch(catalog: List<Track>,state: LibraryState,back: ()->Unit,open
             }
             if(results.tracks.isNotEmpty()) {
                 item {Heading("${if(scope==SearchScope.LIKED) "Лайки / избранное" else "Треки"} · ${results.tracks.size}")}
-                items(results.tracks,key={"track${it.id}"}) {t->TrackListItem(t,{focus.clearFocus();openTrack(t.id)}) {if(t.id in state.favorites) Icon(Icons.Default.Favorite,"В избранном",tint=MaterialTheme.colorScheme.primary)}}
+                items(results.tracks, key = { "track${it.id}" }) { t ->
+                    TrackListItem(
+                        track = t,
+                        click = {
+                            focus.clearFocus()
+                            openTrack(t.id)
+                        },
+                        trailing = {
+                            if (t.id in state.favorites) {
+                                Icon(
+                                    imageVector = Icons.Default.Favorite,
+                                    contentDescription = "В избранном",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    )
+                }
             }
         }
     }}
