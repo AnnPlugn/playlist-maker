@@ -8,15 +8,16 @@ interface TracksRepository {
 }
 interface LibraryRepository {
     val state: StateFlow<LibraryState>
-    fun toggleFavorite(id: Long)
-    fun rememberTrack(id: Long)
-    fun clearHistory()
-    fun setDarkTheme(dark: Boolean)
-    fun savePlaylist(id: Long?, name: String, description: String): Long
-    fun deletePlaylist(id: Long)
-    fun addTrack(playlistId: Long, trackId: Long): Boolean
-    fun removeTrack(playlistId: Long, trackId: Long)
-    fun updatePlaylistCover(id: Long, uri: String?) {}
+    suspend fun initialize() {}
+    suspend fun toggleFavorite(id: Long)
+    suspend fun rememberTrack(id: Long)
+    suspend fun clearHistory()
+    suspend fun setDarkTheme(dark: Boolean)
+    suspend fun savePlaylist(id: Long?, name: String, description: String): Long
+    suspend fun deletePlaylist(id: Long)
+    suspend fun addTrack(playlistId: Long, trackId: Long): Boolean
+    suspend fun removeTrack(playlistId: Long, trackId: Long)
+    suspend fun updatePlaylistCover(id: Long, uri: String?) {}
 }
 
 /** UI-facing playlist abstraction backed by Room through LibraryRepository. */
@@ -29,7 +30,7 @@ interface PlaylistsRepository {
 
 interface SearchHistoryRepository {
     val entries: Flow<List<String>>
-    fun addEntry(word: String)
+    suspend fun addEntry(word: String)
     suspend fun getEntries(): List<String>
-    fun clear()
+    suspend fun clear()
 }

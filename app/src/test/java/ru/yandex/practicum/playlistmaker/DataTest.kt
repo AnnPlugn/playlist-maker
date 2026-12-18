@@ -12,7 +12,7 @@ class DataTest {
         assertTrue(repo.searchTracksContains("not-a-song").isEmpty())
         assertTrue(repo.searchTracksContains(" ").isEmpty())
     }
-    @Test fun libraryDoesNotDuplicateOrReseedDeletedPlaylists() {
+    @Test fun libraryDoesNotDuplicateOrReseedDeletedPlaylists() = runTest {
         var saved: LibraryState?=null
         val disk=object: LibraryPersistence { override fun load()=saved; override fun save(state: LibraryState) {saved=state} }
         val repo=LibraryRepositoryImpl(disk)
@@ -25,15 +25,15 @@ class DataTest {
         val id=repo.savePlaylist(null,"  My music  ","test")
         repo.savePlaylist(id,"Renamed","new")
         assertEquals("Renamed",repo.state.value.playlists.last().name)
-        repo.state.value.playlists.map {it.id}.forEach(repo::deletePlaylist)
+        repo.state.value.playlists.map {it.id}.forEach { repo.deletePlaylist(it) }
         assertTrue(LibraryRepositoryImpl(disk).state.value.playlists.isEmpty())
     }
-    @Test fun favoritesHistoryAndThemeSurviveRepositoryRecreation() {
+    @Test fun favoritesHistoryAndThemeSurviveRepositoryRecreation() = runTest {
         var saved: LibraryState?=null
         val disk=object: LibraryPersistence { override fun load()=saved; override fun save(state: LibraryState) {saved=state} }
         val repo=LibraryRepositoryImpl(disk)
         repo.toggleFavorite(1); repo.setDarkTheme(true)
-        (1L..14L).forEach(repo::rememberTrack); repo.rememberTrack(14)
+        (1L..14L).forEach { repo.rememberTrack(it) }; repo.rememberTrack(14)
         val restored=LibraryRepositoryImpl(disk).state.value
         assertTrue(1L in restored.favorites); assertTrue(restored.darkTheme)
         assertEquals(10,restored.history.size); assertEquals(14L,restored.history.first())

@@ -23,7 +23,7 @@ import ru.yandex.practicum.playlistmaker.ui.components.*
 import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrackScreen(track: Track?, state: LibraryState, vm: PlayerViewModel, back: () -> Unit, favorite: () -> Unit, add: (Long) -> Boolean) {
+fun TrackScreen(track: Track?, state: LibraryState, vm: PlayerViewModel, back: () -> Unit, favorite: () -> Unit, add: suspend (Long) -> Boolean) {
     LaunchedEffect(track?.id) { track?.let(vm::prepare) }
     val player by vm.state.collectAsStateWithLifecycle()
     var choose by remember {mutableStateOf(false)}
@@ -64,9 +64,11 @@ fun TrackScreen(track: Track?, state: LibraryState, vm: PlayerViewModel, back: (
                 ListItem(headlineContent = { Text(playlist.name) },
                     supportingContent = { Text(stringResource(R.string.track_count, playlist.trackIds.size)) },
                     modifier = Modifier.fillMaxWidth().clickable {
-                        val ok = add(playlist.id)
                         choose = false
-                        scope.launch { snackbar.showSnackbar(if(ok) added else duplicate) }
+                        scope.launch {
+                            val ok = add(playlist.id)
+                            snackbar.showSnackbar(if(ok) added else duplicate)
+                        }
                     })
             }
             Spacer(Modifier.height(24.dp))

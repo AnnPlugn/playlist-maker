@@ -6,6 +6,9 @@ import org.junit.*
 import java.io.FileInputStream
 class DiscoveryUiTest {
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
+    @Before fun waitForLibrary() {
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("discovery_home").fetchSemanticsNodes().isNotEmpty() }
+    }
     private fun scope(name: String) {
         compose.onNodeWithTag("discovery_scopes").performScrollToNode(hasTestTag("scope_$name"))
         compose.onNodeWithTag("scope_$name").performClick()
@@ -48,7 +51,7 @@ class DiscoveryUiTest {
         scope("FANS")
         compose.onNodeWithText("After Hours").performClick()
         compose.onNodeWithText("Сохранить плейлист").performScrollTo().performClick()
-        compose.onNodeWithText("Добавлено в медиатеку").assertExists()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Добавлено в медиатеку").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Назад").performClick()
         scope("MINE")
         compose.onNodeWithTag("discovery_results").performScrollToNode(hasText("After Hours"))

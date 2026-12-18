@@ -91,7 +91,7 @@ interface LibraryDao {
     suspend fun removeFavorite(id: Long)
 }
 
-@Database(entities = [TrackEntity::class, PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteTrackEntity::class], version = 1, exportSchema = false)
+@Database(entities = [TrackEntity::class, PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteTrackEntity::class], version = 1, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
 }

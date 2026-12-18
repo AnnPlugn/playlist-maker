@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,6 +25,7 @@ enum class Screen { MAIN, DISCOVER, COLLECTION, SEARCH, SETTINGS, PLAYLISTS, FAV
 @Composable
 fun PlaylistHost(navController: NavHostController, library: LibraryViewModel) {
     val state by library.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val search: SearchViewModel=koinViewModel()
     val discovery=remember(library.catalog) {Discovery(library.catalog)}
     val entry by navController.currentBackStackEntryAsState()
@@ -41,7 +43,7 @@ fun PlaylistHost(navController: NavHostController, library: LibraryViewModel) {
     }}) { padding ->
         NavHost(navController,Screen.MAIN.name,Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable(Screen.MAIN.name) {DiscoveryHome(library.catalog,state,{go(Screen.SEARCH)},{go(Screen.PLAYLISTS)},{go(Screen.FAVORITES)},{go(Screen.SETTINGS)},{go(Screen.SEARCH)},openTrack,{navController.navigate("COLLECTION/$it")},{go(Screen.DISCOVER)})}
-            composable(Screen.DISCOVER.name) {DiscoverySearch(library.catalog,state,back,openTrack,{navController.navigate("COLLECTION/$it")},{navController.navigate("PLAYLIST/$it")})}
+            composable(Screen.DISCOVER.name) {DiscoverySearch(library.catalog,state,back,openTrack,{navController.navigate("COLLECTION/$it")},{navController.navigate("PLAYLIST/$it")},library::requestDelete)}
             composable("COLLECTION/{id}",arguments=listOf(navArgument("id") {type=NavType.LongType})) {stack ->
                 CollectionScreen(discovery.collections.find {it.id==stack.arguments!!.getLong("id")},discovery.collections,back,openTrack,{navController.navigate("COLLECTION/$it")}) {c->
                     val id=library.save(null,c.title,c.subtitle);c.tracks.forEach {library.add(id,it.id)}
@@ -53,7 +55,7 @@ fun PlaylistHost(navController: NavHostController, library: LibraryViewModel) {
                 LibraryScreen(state,library.tracks(state.favorites),if(screen==Screen.FAVORITES) 0 else 1,
                     {tab(if(it==0) Screen.FAVORITES else Screen.PLAYLISTS)},back,
                     {navController.navigate("${Screen.EDIT.name}/0")},
-                    {navController.navigate("${Screen.PLAYLIST.name}/$it")},openTrack,library.catalog,library::favorite)
+                    {navController.navigate("${Screen.PLAYLIST.name}/$it")},openTrack,library.catalog,library::favorite, library::requestDelete)
             }}
             composable("${Screen.TRACK.name}/{id}",arguments=listOf(navArgument("id") {type=NavType.LongType})) {stack ->
                 val id=stack.arguments!!.getLong("id")
@@ -66,11 +68,11 @@ fun PlaylistHost(navController: NavHostController, library: LibraryViewModel) {
                 val playlist by playlistVm.playlist.collectAsStateWithLifecycle(initialValue = null)
                 PlaylistScreen(playlist,library.tracks(playlist?.trackIds ?: emptyList()),back,
                     {navController.navigate("${Screen.EDIT.name}/$id")},
-                    {library.delete(id);back()},{library.remove(id,it)},openTrack)
+                    {scope.launch { library.delete(id); back() }},{library.remove(id,it)},openTrack)
             }
             composable("${Screen.EDIT.name}/{id}",arguments=listOf(navArgument("id") {type=NavType.LongType})) {stack ->
                 val id=stack.arguments!!.getLong("id")
-                EditPlaylistScreen(state.playlists.find {it.id==id},back) {name,description,coverUri -> val savedId=library.save(id.takeIf {it!=0L},name,description); if(coverUri!=null) library.cover(savedId,coverUri); back()}
+                EditPlaylistScreen(state.playlists.find {it.id==id},back) {name,description,coverUri -> val savedId=library.save(id.takeIf {it!=0L},name,description); if(coverUri!=null) library.cover(savedId,coverUri)}
             }
         }
     }

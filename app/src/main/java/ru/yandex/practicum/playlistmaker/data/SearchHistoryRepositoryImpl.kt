@@ -6,7 +6,7 @@ import ru.yandex.practicum.playlistmaker.domain.SearchHistoryRepository
 
 class SearchHistoryRepositoryImpl(private val preferences: SearchHistoryPreferences) : SearchHistoryRepository {
     override val entries: Flow<List<String>> = preferences.entries
-    override fun addEntry(word: String) = preferences.addEntry(word)
+    override suspend fun addEntry(word: String) = preferences.addEntry(word)
     override suspend fun getEntries(): List<String> = preferences.getEntries()
-    override fun clear() = preferences.clear()
+    override suspend fun clear() = preferences.clear()
 }

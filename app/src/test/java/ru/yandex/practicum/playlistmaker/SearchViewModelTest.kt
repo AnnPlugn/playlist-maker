@@ -36,12 +36,34 @@ class SearchViewModelTest {
         vm.updateQuery("song");vm.searchTracks();runCurrent();vm.clearSearch();advanceUntilIdle()
         assertEquals("",vm.query.value);assertEquals(SearchState.Initial,vm.searchScreenState.value)
     }
-    @Test fun queryIsRestoredAndWhitespaceDoesNotStartSearch()=runTest(dispatcher) {
-        var calls=0
-        val saved=SavedStateHandle(mapOf("query" to "Beatles"))
-        val vm=SearchViewModel(repo {calls++;emptyList()},saved)
-        assertEquals("Beatles",vm.query.value)
+    @Test fun restoredQueryAutomaticallyRunsSearch()=runTest(dispatcher) {
+        val calls=mutableListOf<String>()
+        val vm=SearchViewModel(repo {calls.add(it);emptyList()},SavedStateHandle(mapOf("query" to "Beatles")))
+        assertEquals(SearchState.Searching,vm.searchScreenState.value)
+        advanceUntilIdle()
+        assertEquals(listOf("Beatles"),calls)
+        assertEquals(SearchState.Success(emptyList()),vm.searchScreenState.value)
         vm.updateQuery("   ");vm.searchTracks();advanceUntilIdle()
-        assertEquals(0,calls);assertEquals(SearchState.Initial,vm.searchScreenState.value)
+        assertEquals(listOf("Beatles"),calls)
+        assertEquals(SearchState.Initial,vm.searchScreenState.value)
+    }
+
+    @Test fun historyWritesAndClearAreOrdered()=runTest(dispatcher) {
+        val stored=kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
+        val history=object: SearchHistoryRepository {
+            override val entries = stored
+            override suspend fun addEntry(word: String) {
+                delay(100)
+                stored.value=listOf(word)+stored.value
+            }
+            override suspend fun clear() { stored.value=emptyList() }
+            override suspend fun getEntries()=stored.value
+        }
+        val vm=SearchViewModel(repo {emptyList()},SavedStateHandle(),history)
+        vm.updateQuery("first");vm.searchTracks()
+        vm.clearHistory()
+        vm.updateQuery("second");vm.searchTracks()
+        advanceUntilIdle()
+        assertEquals(listOf("second"),stored.value)
     }
 }

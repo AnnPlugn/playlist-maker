@@ -1,6 +1,8 @@
 package ru.yandex.practicum.playlistmaker.ui.discovery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -27,6 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import ru.yandex.practicum.playlistmaker.R
+import ru.yandex.practicum.playlistmaker.ui.library.PlaylistDeleteDialog
 import ru.yandex.practicum.playlistmaker.domain.*
 import ru.yandex.practicum.playlistmaker.ui.components.*
 
@@ -42,6 +47,10 @@ private fun CollectionCard(collection: MusicCollection, open: (Long)->Unit) {
 @Composable
 fun DiscoveryHome(catalog: List<Track>, state: LibraryState, search: ()->Unit, playlists: ()->Unit, favorites: ()->Unit, settings: ()->Unit, course: ()->Unit, openTrack: (Long)->Unit, openCollection: (Long)->Unit, browse: () -> Unit = {}) {
     val discovery=remember(catalog) {Discovery(catalog)}
+    val recent = remember(state.history, catalog) {
+        state.history.mapNotNull { id -> catalog.find { it.id == id } }
+            .ifEmpty { catalog.filterIndexed { i, _ -> i % 10 == 0 }.take(8) }
+    }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag("discovery_home"),contentPadding=PaddingValues(bottom=24.dp)) {
         item {Row(Modifier.fillMaxWidth().padding(20.dp,12.dp),verticalAlignment=Alignment.CenterVertically) {
             Surface(Modifier.size(40.dp),shape=CircleShape,color=MaterialTheme.colorScheme.primary) {Box(contentAlignment=Alignment.Center) {Text("P",color=MaterialTheme.colorScheme.onPrimary,fontWeight=FontWeight.Black)}}
@@ -61,7 +70,6 @@ fun DiscoveryHome(catalog: List<Track>, state: LibraryState, search: ()->Unit, p
         item {CollectionCarousel("Собрано для тебя",discovery.fans,"fan_carousel",openCollection)}
         item {CollectionCarousel("Исполнители",discovery.artists,"artists_carousel",openCollection)}
         item {Heading(if(state.history.isEmpty()) "Начни с этих треков" else "Недавно слушали")}
-        val recent=state.history.mapNotNull {id->catalog.find {it.id==id}}.ifEmpty {catalog.filterIndexed {i,_->i%10==0}.take(8)}
         items(recent,key={it.id}) {TrackListItem(it,{openTrack(it.id)})}
         item {Row(Modifier.padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             TextButton(browse) {Text("Подборки и фильтры")}
@@ -69,39 +77,42 @@ fun DiscoveryHome(catalog: List<Track>, state: LibraryState, search: ()->Unit, p
         }}
     }
 }
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DiscoverySearch(catalog: List<Track>,state: LibraryState,back: ()->Unit,openTrack: (Long)->Unit,openCollection: (Long)->Unit,openOwn: (Long)->Unit) {
+fun DiscoverySearch(catalog: List<Track>,state: LibraryState,back: ()->Unit,openTrack: (Long)->Unit,openCollection: (Long)->Unit,openOwn: (Long)->Unit, deleteOwn: (Long)->Unit) {
+    var pendingDeletionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val deleteLabel = stringResource(R.string.delete)
     var query by rememberSaveable {mutableStateOf("")}
     var scope by rememberSaveable {mutableStateOf(SearchScope.ALL)}
     val discovery=remember(catalog) {Discovery(catalog)}
     val results=remember(query,scope,state,catalog) {discovery.search(query,scope,state)}
     val focus=LocalFocusManager.current
-    Page("Найти своё",back) {padding -> Column(Modifier.padding(padding)) {
+    Page(stringResource(R.string.discovery_title),back) {padding -> Column(Modifier.padding(padding)) {
         OutlinedTextField(query,{query=it},Modifier.fillMaxWidth().padding(16.dp,4.dp).testTag("discovery_query"),
-            placeholder={Text("Треки, исполнители, плейлисты")},singleLine=true,shape=RoundedCornerShape(12.dp),
-            leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotEmpty()) IconButton({query=""}) {Icon(Icons.Default.Close,"Очистить")}},
+            placeholder={Text(stringResource(R.string.discovery_placeholder))},singleLine=true,shape=RoundedCornerShape(12.dp),
+            leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotEmpty()) IconButton({query=""}) {Icon(Icons.Default.Close,stringResource(R.string.clear_search))}},
             keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}))
         LazyRow(Modifier.testTag("discovery_scopes"),contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             items(SearchScope.entries) {s->FilterChip(scope==s,{scope=s;focus.clearFocus()},{Text(s.label)},Modifier.testTag("scope_${s.name}"))}
         }
         LazyColumn(Modifier.weight(1f).testTag("discovery_results"),contentPadding=PaddingValues(bottom=20.dp)) {
             if(results.empty) item {Column(Modifier.fillMaxWidth().padding(32.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Icon(Icons.Default.SearchOff,null,Modifier.size(48.dp));Text("Ничего не найдено",Modifier.padding(top=16.dp),style=MaterialTheme.typography.titleLarge)
-                Text(if(scope==SearchScope.LIKED) "Добавляйте треки сердечком в избранное" else "Попробуйте другое название или категорию")
+                Icon(Icons.Default.SearchOff,null,Modifier.size(48.dp));Text(stringResource(R.string.search_nothing),Modifier.padding(top=16.dp),style=MaterialTheme.typography.titleLarge)
+                Text(stringResource(if(scope==SearchScope.LIKED) R.string.discovery_no_likes else R.string.discovery_try_other))
             }}
             if(results.artists.isNotEmpty()) {
-                item {CollectionCarousel("Исполнители · ${results.artists.size}",results.artists,"search_artists_carousel",openCollection)}
+                item {CollectionCarousel(stringResource(R.string.discovery_artists_count,results.artists.size),results.artists,"search_artists_carousel",openCollection)}
             }
             if(results.collections.isNotEmpty()) {
-                item {Heading("Подборки · ${results.collections.size}")}
+                item {Heading(stringResource(R.string.discovery_collections_count,results.collections.size))}
                 items(results.collections,key={"collection${it.id}"}) {CollectionRow(it) {openCollection(it.id)}}
             }
             if(results.mine.isNotEmpty()) {
-                item {Heading("Мои плейлисты · ${results.mine.size}")}
-                items(results.mine,key={"own${it.id}"}) {p->ListItem(headlineContent={Text(p.name)},supportingContent={Text("Ваш плейлист · ${p.trackIds.size} треков")},leadingContent={Icon(Icons.Default.LibraryMusic,null)},modifier=Modifier.clickable {openOwn(p.id)})}
+                item {Heading(stringResource(R.string.discovery_playlists_count,results.mine.size))}
+                items(results.mine,key={"own${it.id}"}) {p->ListItem(headlineContent={Text(p.name)},supportingContent={Text(stringResource(R.string.discovery_own_playlist, p.trackIds.size))},leadingContent={Icon(Icons.Default.LibraryMusic,null)},modifier=Modifier.combinedClickable(onClick={openOwn(p.id)}, onLongClickLabel=deleteLabel, onLongClick={pendingDeletionId=p.id}))}
             }
             if(results.tracks.isNotEmpty()) {
-                item {Heading("${if(scope==SearchScope.LIKED) "Лайки / избранное" else "Треки"} · ${results.tracks.size}")}
+                item {Heading(stringResource(if(scope==SearchScope.LIKED) R.string.discovery_liked_count else R.string.discovery_tracks_count, results.tracks.size))}
                 items(results.tracks, key = { "track${it.id}" }) { t ->
                     TrackListItem(
                         track = t,
@@ -113,7 +124,7 @@ fun DiscoverySearch(catalog: List<Track>,state: LibraryState,back: ()->Unit,open
                             if (t.id in state.favorites) {
                                 Icon(
                                     imageVector = Icons.Default.Favorite,
-                                    contentDescription = "В избранном",
+                                    contentDescription = stringResource(R.string.discovery_is_liked),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -123,14 +134,22 @@ fun DiscoverySearch(catalog: List<Track>,state: LibraryState,back: ()->Unit,open
             }
         }
     }}
+    state.playlists.find { it.id == pendingDeletionId }?.let { playlist ->
+        PlaylistDeleteDialog(playlist, { pendingDeletionId = null }, {
+            pendingDeletionId = null
+            deleteOwn(playlist.id)
+        })
+    }
 }
 @Composable private fun CollectionRow(c: MusicCollection,click: ()->Unit) {
     ListItem(headlineContent={Text(c.title,maxLines=1,overflow=TextOverflow.Ellipsis)},supportingContent={Text(c.subtitle,maxLines=2)},
         leadingContent={c.tracks.firstOrNull()?.let {Artwork(it,Modifier.size(56.dp))}},modifier=Modifier.clickable(onClick=click))
 }
 @Composable
-fun CollectionScreen(collection: MusicCollection?,all: List<MusicCollection>,back: ()->Unit,openTrack: (Long)->Unit,openCollection: (Long)->Unit,save: (MusicCollection)->Unit) {
+fun CollectionScreen(collection: MusicCollection?,all: List<MusicCollection>,back: ()->Unit,openTrack: (Long)->Unit,openCollection: (Long)->Unit,save: suspend (MusicCollection)->Unit) {
     var saved by rememberSaveable(collection?.id) {mutableStateOf(false)}
+    var saving by remember { mutableStateOf(false) }
+    val saveScope = rememberCoroutineScope()
     Page(if(collection?.artist==true) "Исполнитель" else "Подборка",back) {padding ->
         LazyColumn(Modifier.padding(padding).testTag("collection_tracks"),contentPadding=PaddingValues(bottom=24.dp)) {
             if(collection==null) item {Text("Подборка не найдена")}
@@ -140,7 +159,7 @@ fun CollectionScreen(collection: MusicCollection?,all: List<MusicCollection>,bac
                     Text(collection.title,Modifier.fillMaxWidth().padding(top=20.dp),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Black)
                     Text(collection.subtitle,Modifier.fillMaxWidth().padding(top=8.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("${collection.tracks.size} треков",Modifier.fillMaxWidth().padding(top=8.dp))
-                    Button({save(collection);saved=true},Modifier.fillMaxWidth().padding(top=16.dp),enabled=!saved) {Icon(if(saved) Icons.Default.Check else Icons.Default.LibraryAdd,null);Spacer(Modifier.width(8.dp));Text(if(saved) "Добавлено в медиатеку" else "Сохранить плейлист")}
+                    Button({saving=true; saveScope.launch { try { save(collection); saved=true } finally { saving=false } }},Modifier.fillMaxWidth().padding(top=16.dp),enabled=!saved && !saving) {Icon(if(saved) Icons.Default.Check else Icons.Default.LibraryAdd,null);Spacer(Modifier.width(8.dp));Text(if(saved) "Добавлено в медиатеку" else "Сохранить плейлист")}
                 }}
                 items(collection.tracks,key={it.id}) {t->TrackListItem(t,{openTrack(t.id)})}
                 if(collection.artist) {

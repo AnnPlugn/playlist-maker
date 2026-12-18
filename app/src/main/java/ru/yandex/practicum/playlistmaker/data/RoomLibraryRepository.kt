@@ -3,9 +3,13 @@ package ru.yandex.practicum.playlistmaker.data
 import android.content.SharedPreferences
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import ru.yandex.practicum.playlistmaker.data.database.*
 import ru.yandex.practicum.playlistmaker.data.preferences.UserPreferences
 import ru.yandex.practicum.playlistmaker.domain.*
@@ -18,12 +22,22 @@ class RoomLibraryRepository(
     private val preferences: UserPreferences
 ) : LibraryRepository {
     private val dao = database.libraryDao()
-    private val mutableState = MutableStateFlow(blocking { bootstrap() })
+    private val mutableState = MutableStateFlow(LibraryState(emptyList()))
     override val state = mutableState.asStateFlow()
 
-    // The existing UI API uses synchronous mutation methods (including savePlaylist returning ID).
-    // Dispatch database operations to IO; never enable allowMainThreadQueries().
-    private fun <T> blocking(action: suspend () -> T): T = runBlocking(Dispatchers.IO) { action() }
+    private val mutex = Mutex()
+    private var initialized = false
+
+    override suspend fun initialize() = withContext(Dispatchers.IO) {
+        mutex.withLock { ensureInitialized() }
+    }
+
+    private suspend fun ensureInitialized() {
+        if (!initialized) {
+            mutableState.value = bootstrap()
+            initialized = true
+        }
+    }
 
     private suspend fun bootstrap(): LibraryState {
         if (!legacyPrefs.getBoolean(MIGRATED, false)) {
@@ -40,8 +54,12 @@ class RoomLibraryRepository(
                 }
                 seed.favorites.forEach { id -> seedTracks[id]?.let { dao.upsertTrack(it.asEntity()); dao.addFavorite(FavoriteTrackEntity(id)) } }
             }
-            if (preferences.getDarkTheme() == null) preferences.setDarkTheme(seed.darkTheme)
-            preferences.setRecentTracks(seed.history)
+            try {
+                if (preferences.getDarkTheme() == null) preferences.setDarkTheme(seed.darkTheme)
+                preferences.setRecentTracks(seed.history)
+            } catch (e: IOException) {
+                android.util.Log.w("RoomLibraryRepository", "Unable to migrate user preferences", e)
+            }
             // This marker also ensures users who delete every playlist do not get reseeded.
             check(legacyPrefs.edit().putBoolean(MIGRATED, true).commit()) { "Unable to mark library migration complete" }
         }
@@ -55,28 +73,35 @@ class RoomLibraryRepository(
         return LibraryState(playlists, dao.favoriteIds().toSet(), preferences.getRecentTracks(), preferences.getDarkTheme() ?: false)
     }
 
-    private fun <T> write(action: suspend () -> T): T = synchronized(this) {
-        blocking { val result = database.withTransaction { action() }; mutableState.value = readState(); result }
+    private suspend fun <T> write(action: suspend () -> T): T = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            ensureInitialized()
+            withContext(NonCancellable) {
+                val result = database.withTransaction { action() }
+                mutableState.value = readState()
+                result
+            }
+        }
     }
 
-    override fun toggleFavorite(id: Long) {
+    override suspend fun toggleFavorite(id: Long) {
         val track = tracks.track(id)
         write {
             if (id in mutableState.value.favorites) dao.removeFavorite(id)
             else track?.let { dao.upsertTrack(it.asEntity()); dao.addFavorite(FavoriteTrackEntity(id)) }
         }
     }
-    override fun rememberTrack(id: Long) {
+    override suspend fun rememberTrack(id: Long) {
         val track = tracks.track(id)
         write {
             track?.let { dao.upsertTrack(it.asEntity()) }
             preferences.setRecentTracks((listOf(id) + mutableState.value.history.filterNot { it == id }).take(10))
         }
     }
-    override fun clearHistory() { write { preferences.setRecentTracks(emptyList()) } }
-    override fun setDarkTheme(dark: Boolean) { write { preferences.setDarkTheme(dark) } }
+    override suspend fun clearHistory() { write { preferences.setRecentTracks(emptyList()) } }
+    override suspend fun setDarkTheme(dark: Boolean) { write { preferences.setDarkTheme(dark) } }
 
-    override fun savePlaylist(id: Long?, name: String, description: String): Long {
+    override suspend fun savePlaylist(id: Long?, name: String, description: String): Long {
         require(name.isNotBlank())
         return write {
             val existing = dao.playlists().find { it.playlistId == id }
@@ -84,8 +109,8 @@ class RoomLibraryRepository(
             else { dao.updatePlaylist(existing.copy(name = name.trim(), description = description.trim())); existing.playlistId }
         }
     }
-    override fun deletePlaylist(id: Long) { write { dao.deletePlaylist(id) } }
-    override fun addTrack(playlistId: Long, trackId: Long): Boolean {
+    override suspend fun deletePlaylist(id: Long) { write { dao.deletePlaylist(id) } }
+    override suspend fun addTrack(playlistId: Long, trackId: Long): Boolean {
         val track = tracks.track(trackId) ?: return false
         return write {
             // Explicitly reject duplicates and missing playlists/tracks.
@@ -96,8 +121,8 @@ class RoomLibraryRepository(
             }
         }
     }
-    override fun removeTrack(playlistId: Long, trackId: Long) { write { dao.removeLink(playlistId, trackId) } }
-    override fun updatePlaylistCover(id: Long, uri: String?) { write { dao.updatePlaylistCover(id, uri) } }
+    override suspend fun removeTrack(playlistId: Long, trackId: Long) { write { dao.removeLink(playlistId, trackId) } }
+    override suspend fun updatePlaylistCover(id: Long, uri: String?) { write { dao.updatePlaylistCover(id, uri) } }
 
     companion object { private const val MIGRATED = "library_room_migrated_v1" }
 }

@@ -1,12 +1,15 @@
 package ru.yandex.practicum.playlistmaker.ui.library
 import androidx.compose.foundation.layout.*
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import android.net.Uri
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.rememberScrollState
@@ -57,8 +60,18 @@ fun PlaylistScreen(playlist: Playlist?, tracks: List<Track>, back: () -> Unit, e
             items(tracks,key={it.id}) { track -> TrackListItem(track,{open(track.id)},trailing={IconButton(onClick={remove(track.id)}) {Icon(Icons.Default.RemoveCircleOutline,stringResource(R.string.remove_track))}}) }
         }
     }
-    if(confirm && playlist!=null) AlertDialog(onDismissRequest={confirm=false},title={Text(stringResource(R.string.delete_playlist))},text={Text(stringResource(R.string.delete_playlist_body,playlist.name))},
-        confirmButton={TextButton(onClick={confirm=false;delete()}) {Text(stringResource(R.string.delete))}},dismissButton={TextButton(onClick={confirm=false}) {Text(stringResource(R.string.cancel))}})
+    if (confirm && playlist != null) PlaylistDeleteDialog(playlist, { confirm = false }, { confirm = false; delete() })
+}
+
+@Composable
+internal fun PlaylistDeleteDialog(playlist: Playlist, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_playlist)) },
+        text = { Text(stringResource(R.string.delete_playlist_body, playlist.name)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
 }
 /** Copies the selected picture into app-private storage: URI remains valid after reboot. */
 private fun copyCover(context: android.content.Context, uri: Uri): String? = try {
@@ -75,22 +88,63 @@ private fun copyCover(context: android.content.Context, uri: Uri): String? = try
     }
 } catch (_: Exception) { null }
 
+/** Never remove arbitrary files or the currently saved cover when discarding a draft. */
+private fun deleteDraftCover(context: android.content.Context, cover: String?, savedCover: String?) {
+    if (cover == null || cover == savedCover) return
+    val uri = Uri.parse(cover)
+    if (uri.scheme != "file") return
+    val path = uri.path ?: return
+    try {
+        val directory = File(context.filesDir, "playlist_covers").canonicalFile
+        val file = File(path).canonicalFile
+        if (file.parentFile == directory && file.name.startsWith("cover_")) file.delete()
+    } catch (e: java.io.IOException) {
+        android.util.Log.w("PlaylistCover", "Unable to delete draft cover", e)
+    }
+}
+
 @Composable
-fun EditPlaylistScreen(playlist: Playlist?, back: () -> Unit, save: (String, String, String?) -> Unit) {
+fun EditPlaylistScreen(playlist: Playlist?, back: () -> Unit, save: suspend (String, String, String?) -> Unit) {
     var name by rememberSaveable(playlist?.id) { mutableStateOf(playlist?.name ?: "") }
     var description by rememberSaveable(playlist?.id) { mutableStateOf(playlist?.description ?: "") }
     var coverUri by rememberSaveable(playlist?.id) { mutableStateOf(playlist?.coverImageUri) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        uri?.let { selected ->
+    var busy by remember { mutableStateOf(false) }
+    val originalCover = playlist?.coverImageUri
+    val discard: () -> Unit = {
+        if (!busy) {
+            busy = true
+            val draft = coverUri
             scope.launch {
-                val persisted = withContext(Dispatchers.IO) { copyCover(context, selected) }
-                if (persisted != null) coverUri = persisted
+                withContext(Dispatchers.IO + NonCancellable) { deleteDraftCover(context, draft, originalCover) }
+                back()
             }
         }
     }
-    Page(stringResource(if (playlist == null) R.string.new_playlist else R.string.edit_playlist), back) { padding ->
+    BackHandler(onBack = discard)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        uri?.let { selected ->
+            busy = true
+            scope.launch {
+                var imported: String? = null
+                var adopted = false
+                try {
+                    withContext(Dispatchers.IO) { imported = copyCover(context, selected) }
+                    if (imported != null) {
+                        val previous = coverUri
+                        coverUri = imported
+                        adopted = true
+                        withContext(Dispatchers.IO + NonCancellable) { deleteDraftCover(context, previous, originalCover) }
+                    }
+                } finally {
+                    if (!adopted) withContext(Dispatchers.IO + NonCancellable) { deleteDraftCover(context, imported, originalCover) }
+                    busy = false
+                }
+            }
+        }
+    }
+    Page(stringResource(if (playlist == null) R.string.new_playlist else R.string.edit_playlist), discard) { padding ->
         Column(Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.fillMaxWidth().height(205.dp), contentAlignment = Alignment.Center) {
@@ -98,7 +152,7 @@ fun EditPlaylistScreen(playlist: Playlist?, back: () -> Unit, save: (String, Str
                     modifier = Modifier.size(205.dp), contentScale = ContentScale.Crop)
                 else Cover(playlist?.cover ?: 0, Modifier.size(205.dp))
             }
-            OutlinedButton(onClick = { picker.launch("image/*") }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.add_cover))
@@ -107,7 +161,22 @@ fun EditPlaylistScreen(playlist: Playlist?, back: () -> Unit, save: (String, Str
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(description, { description = it.take(500) }, label = { Text(stringResource(R.string.playlist_description)) },
                 minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { save(name, description, coverUri) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val selectedCover = coverUri
+                        withContext(NonCancellable) {
+                            save(name, description, selectedCover)
+                            if (selectedCover != originalCover) withContext(Dispatchers.IO) {
+                                deleteDraftCover(context, originalCover, selectedCover)
+                            }
+                        }
+                        ensureActive()
+                        back()
+                    } finally { busy = false }
+                }
+            }, enabled = name.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.save))
             }
         }

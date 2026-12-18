@@ -15,6 +15,9 @@ import org.junit.*
 import org.junit.Assert.*
 class HomeScreenTest {
     @get:Rule val compose=createAndroidComposeRule<MainActivity>()
+    @Before fun waitForLibrary() {
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("discovery_home").fetchSemanticsNodes().isNotEmpty() }
+    }
     private fun waitFor(text: String) {compose.waitUntil(8000) {compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}}
     private fun back() {compose.onNodeWithContentDescription("Назад").performClick()}
     @Test fun searchLoadingResultsTrackAndClear() {
@@ -58,17 +61,47 @@ class HomeScreenTest {
         compose.onNode(hasSetTextAction() and hasText("Название")).performTextInput("UI test playlist")
         compose.onNode(hasSetTextAction() and hasText("Описание")).performTextInput("Temporary test")
         compose.onNodeWithText("Сохранить").performScrollTo().performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("playlist_grid").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("playlist_grid").performScrollToNode(hasText("UI test playlist"))
         compose.onNodeWithText("UI test playlist").performClick()
         compose.onNodeWithContentDescription("Ещё").performClick()
         compose.onNodeWithText("Редактировать").performClick()
         compose.onNode(hasSetTextAction() and hasText("Название")).performTextReplacement("Renamed test playlist")
         compose.onNodeWithText("Сохранить").performScrollTo().performClick()
+        waitFor("Renamed test playlist")
         compose.onNodeWithText("Renamed test playlist").assertIsDisplayed()
         compose.onNodeWithContentDescription("Ещё").performClick()
         compose.onNodeWithText("Удалить").performClick()
         compose.onNodeWithText("Удалить").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("playlist_grid").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Renamed test playlist").assertDoesNotExist()
+    }
+    @Test fun longPressPlaylistCancelsOrDeletesAndPersists() {
+        val name = "Long press test ${System.nanoTime()}"
+        compose.onNodeWithText("Плейлисты").performClick()
+        compose.onNodeWithContentDescription("Новый плейлист").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Название")).performTextInput(name)
+        compose.onNodeWithText("Сохранить").performScrollTo().performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("playlist_grid").fetchSemanticsNodes().isNotEmpty() }
+        val grid = compose.onNodeWithTag("playlist_grid")
+        grid.performScrollToNode(hasText(name))
+        val card = compose.onNode(hasText(name) and hasClickAction())
+        card.performTouchInput { longClick() }
+        compose.onNodeWithText("Удалить плейлист?").assertIsDisplayed()
+        compose.onNodeWithText("Отмена").performClick()
+        card.assertIsDisplayed()
+        card.performClick()
+        compose.onNodeWithContentDescription("Ещё").assertIsDisplayed()
+        back()
+        grid.performScrollToNode(hasText(name))
+        card.performTouchInput { longClick() }
+        compose.onNodeWithText("Удалить").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText(name).fetchSemanticsNodes().isEmpty() }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("playlist_grid").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(name).assertDoesNotExist()
+        grid.performScrollToNode(hasText("The Beatles · Essentials"))
+        compose.onNodeWithText("The Beatles · Essentials").assertIsDisplayed()
     }
     @Test fun settingsBuildCorrectExternalIntents() {
         Intents.init()

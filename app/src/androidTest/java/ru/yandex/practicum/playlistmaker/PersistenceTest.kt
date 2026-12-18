@@ -2,10 +2,11 @@ package ru.yandex.practicum.playlistmaker
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import ru.yandex.practicum.playlistmaker.data.*
 class PersistenceTest {
-    @Test fun jsonStateSurvivesFreshRepositoryAndPreservesEmptyLibrary() {
+    @Test fun jsonStateSurvivesFreshRepositoryAndPreservesEmptyLibrary() = runBlocking {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val prefs=context.getSharedPreferences("persistence_test",Context.MODE_PRIVATE)
         prefs.edit().clear().commit()

@@ -73,4 +73,15 @@
   <string name="playback_position">%1$s / %2$s</string>
   <string name="playlist_summary">%1$s · %2$s</string>
   <string name="shared_track_line">%1$d. %2$s — %3$s (%4$s)</string>
+  <string name="discovery_title">Найти своё</string>
+  <string name="discovery_placeholder">Треки, исполнители, плейлисты</string>
+  <string name="discovery_no_likes">Добавляйте треки сердечком в избранное</string>
+  <string name="discovery_try_other">Попробуйте другое название или категорию</string>
+  <string name="discovery_artists_count">Исполнители · %1$d</string>
+  <string name="discovery_collections_count">Подборки · %1$d</string>
+  <string name="discovery_playlists_count">Мои плейлисты · %1$d</string>
+  <string name="discovery_own_playlist">Ваш плейлист · %1$d треков</string>
+  <string name="discovery_liked_count">Лайки / избранное · %1$d</string>
+  <string name="discovery_tracks_count">Треки · %1$d</string>
+  <string name="discovery_is_liked">В избранном</string>
 </resources>

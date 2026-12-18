@@ -11,30 +11,31 @@ class LibraryRepositoryImpl(private val persistence: LibraryPersistence) : Libra
         persistence.save(updated)
         mutableState.value = updated
     }
-    override fun toggleFavorite(id: Long) = change { it.copy(favorites=if(id in it.favorites) it.favorites-id else it.favorites+id) }
-    override fun rememberTrack(id: Long) = change { it.copy(history=(listOf(id)+it.history.filterNot { old -> old == id }).take(10)) }
-    override fun clearHistory() = change { it.copy(history=emptyList()) }
-    override fun setDarkTheme(dark: Boolean) = change { it.copy(darkTheme=dark) }
-    override fun savePlaylist(id: Long?, name: String, description: String): Long {
+    override suspend fun toggleFavorite(id: Long) = change { it.copy(favorites=if(id in it.favorites) it.favorites-id else it.favorites+id) }
+    override suspend fun rememberTrack(id: Long) = change { it.copy(history=(listOf(id)+it.history.filterNot { old -> old == id }).take(10)) }
+    override suspend fun clearHistory() = change { it.copy(history=emptyList()) }
+    override suspend fun setDarkTheme(dark: Boolean) = change { it.copy(darkTheme=dark) }
+    override suspend fun savePlaylist(id: Long?, name: String, description: String): Long {
         require(name.isNotBlank())
         var result = 0L
         change { state ->
             result = id ?: ((state.playlists.maxOfOrNull { it.id } ?: 0) + 1)
             val existing = state.playlists.find { it.id == result }
-            val playlist = Playlist(result,name.trim(),description.trim(),existing?.trackIds ?: emptyList(),existing?.cover ?: (result % 4).toInt())
+            val playlist = Playlist(result,name.trim(),description.trim(),existing?.trackIds ?: emptyList(),existing?.cover ?: (result % 4).toInt(),existing?.coverImageUri)
             state.copy(playlists=if(existing == null) state.playlists+playlist else state.playlists.map { if(it.id == result) playlist else it })
         }
         return result
     }
-    override fun deletePlaylist(id: Long) = change { it.copy(playlists=it.playlists.filterNot { p -> p.id==id }) }
-    override fun addTrack(playlistId: Long, trackId: Long): Boolean {
+    override suspend fun updatePlaylistCover(id: Long, uri: String?) = change { it.copy(playlists=it.playlists.map { p -> if(p.id==id) p.copy(coverImageUri=uri) else p }) }
+    override suspend fun deletePlaylist(id: Long) = change { it.copy(playlists=it.playlists.filterNot { p -> p.id==id }) }
+    override suspend fun addTrack(playlistId: Long, trackId: Long): Boolean {
         var added = false
         change { state -> state.copy(playlists=state.playlists.map { p ->
             if(p.id==playlistId && trackId !in p.trackIds) { added=true; p.copy(trackIds=p.trackIds+trackId) } else p
         }) }
         return added
     }
-    override fun removeTrack(playlistId: Long, trackId: Long) = change { state -> state.copy(playlists=state.playlists.map { if(it.id==playlistId) it.copy(trackIds=it.trackIds-trackId) else it }) }
+    override suspend fun removeTrack(playlistId: Long, trackId: Long) = change { state -> state.copy(playlists=state.playlists.map { if(it.id==playlistId) it.copy(trackIds=it.trackIds-trackId) else it }) }
 }
 fun demoLibrary() = LibraryState(
     playlists=listOf(
